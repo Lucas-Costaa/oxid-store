@@ -12,7 +12,6 @@ use crate::{
         auth::{AuthUser, OptionalAuthUser},
         checkout::{
             self, CheckoutInput, ListOrdersFilter, OrderDetail, PaginatedStorefrontOrders,
-            StorefrontOrderDetail,
         },
         downloads, installments,
         order_messages::{self, NewMessageInput},
