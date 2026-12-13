@@ -627,6 +627,24 @@ pub async fn mark_email_verified(
         vec![customer_id.into()],
     ))
     .await?;
+    link_guest_orders(db, customer_id).await
+}
+
+/// Moves the orders bought without an account to the customer who owns that e-mail. Nothing moves
+/// until the mailbox is proven: anyone can register with someone else's address.
+pub async fn link_guest_orders(
+    db: &impl ConnectionTrait,
+    customer_id: Uuid,
+) -> std::result::Result<(), sea_orm::DbErr> {
+    db.execute_raw(statement(
+        "UPDATE orders SET customer_id = u.id, updated_at = now() \
+         FROM users u JOIN customer_email_proofs p ON p.customer_id = u.id \
+         WHERE u.id = $1 AND u.role = 'customer' AND u.is_active \
+           AND orders.customer_id IS NULL \
+           AND lower(btrim(orders.customer_email)) = lower(u.email)",
+        vec![customer_id.into()],
+    ))
+    .await?;
     Ok(())
 }
 

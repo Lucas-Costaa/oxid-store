@@ -45,14 +45,14 @@ async function submit() {
 <template>
   <section class="max-w-md mx-auto bg-white rounded-3xl border border-stone-200 p-7 sm:p-8 space-y-6">
     <h1 class="text-2xl font-bold tracking-tight text-stone-900">
-      {{ resetting ? 'Criar nova senha' : 'Recuperar senha' }}
+      {{ resetting ? 'Criar sua senha' : 'Criar ou recuperar senha' }}
     </h1>
 
     <p v-if="done" role="status" class="text-sm text-stone-700">
       {{
         resetting
           ? 'Senha salva. Entre com a nova senha.'
-          : 'Se o e-mail estiver cadastrado, o link chegará em instantes.'
+          : 'Se houver conta ou compra com esse e-mail, o link chegará em instantes.'
       }}
     </p>
 

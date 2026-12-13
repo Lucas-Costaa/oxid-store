@@ -2,7 +2,10 @@
 
 use chrono::{Duration, Utc};
 use loco_rs::{hash, prelude::*};
-use sea_orm::{sea_query::Expr, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{
+    sea_query::Expr, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait, QueryFilter, Set,
+    Statement,
+};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -15,7 +18,7 @@ use crate::{
     services::{
         admin_login::{random_token, sha256_hex},
         audit::{self, AuditActor},
-        auth,
+        auth, customer_login,
         email_texts::{self, Language},
         mail, rate_limit, seo, store_settings,
     },
@@ -46,10 +49,11 @@ pub async fn request(
     }
     rate_limit::record(rate_limit::RESET_EMAIL, &email);
 
-    let Some(user) = users::find_by_email(&ctx.db, &email)
-        .await?
-        .filter(|u| u.is_active)
-    else {
+    let user = match users::find_by_email(&ctx.db, &email).await? {
+        Some(user) => Some(user),
+        None => account_for_guest_buyer(ctx, &email).await?,
+    };
+    let Some(user) = user.filter(|u| u.is_active) else {
         return Ok(());
     };
     let deliver = mail::is_configured(ctx).await?;
@@ -110,6 +114,37 @@ pub async fn request(
     )
     .await?;
     Ok(())
+}
+
+/// Whoever bought without an account creates the password through this same link. The account is
+/// born with a password nobody knows, and the orders only move to it once the link is used.
+async fn account_for_guest_buyer(ctx: &AppContext, email: &str) -> Result<Option<users::Model>> {
+    if !customer_login::passwords_allowed(ctx).await?
+        || !(mail::is_configured(ctx).await? || mail::secrets_in_log(ctx))
+    {
+        return Ok(None);
+    }
+    let bought = ctx
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT 1 AS one FROM orders WHERE customer_id IS NULL AND lower(btrim(customer_email)) = $1 LIMIT 1",
+            vec![email.into()],
+        ))
+        .await?;
+    if bought.is_none() {
+        return Ok(None);
+    }
+    let name = email.split('@').next().unwrap_or("Cliente").to_string();
+    let user = auth::create_user_with_role(
+        ctx,
+        name,
+        email.to_string(),
+        auth::random_password(),
+        "customer",
+    )
+    .await?;
+    Ok(Some(user))
 }
 
 pub async fn reset(ctx: &AppContext, input: ResetPasswordInput, ip: Option<String>) -> Result<()> {

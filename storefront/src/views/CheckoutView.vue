@@ -482,6 +482,10 @@ async function copyPix() {
         Pagamento confirmado! O estoque foi baixado e o pedido já aparece como <strong>Pago</strong> no Painel Admin.
       </div>
 
+      <p v-if="!customer" class="text-sm text-stone-600 pt-2">
+        Para acompanhar o pedido, crie sua senha com o e-mail da compra.
+      </p>
+
       <div class="flex flex-wrap gap-3 pt-2">
         <router-link
           to="/"
@@ -490,10 +494,10 @@ async function copyPix() {
           Continuar comprando
         </router-link>
         <router-link
-          to="/account"
+          :to="customer ? '/account' : '/account/forgot-password'"
           class="rounded-xl bg-red-700 hover:brightness-110 text-on-primary px-5 py-2.5 text-sm font-semibold transition-colors"
         >
-          Ver meus pedidos
+          {{ customer ? 'Ver meus pedidos' : 'Criar senha e acompanhar' }}
         </router-link>
       </div>
     </section>

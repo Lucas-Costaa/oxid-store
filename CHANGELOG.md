@@ -6,6 +6,7 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Buying without an account keeps working, and the orders can now be followed: once the customer proves the e-mail (password link, sign-in code or Google), the guest orders made with that address move to their account. **Forgot my password** creates the account for someone who only bought as a guest. Migration `m20250218_000370` adds an index.
 - Bundled storefront: the checkout shows "Calculando o frete..." while the quote is on the way, and ignores a late answer for a ZIP code the customer already changed.
 
 ### Changed

@@ -421,6 +421,11 @@ watch(() => customer.value?.id, loadOrders, { immediate: true })
         <router-link v-if="mode === 'login'" to="/account/forgot-password" class="block text-center text-sm text-stone-600 underline">
           Esqueci minha senha
         </router-link>
+        <p v-if="mode === 'login'" class="text-center text-sm text-stone-600">
+          Comprou sem criar conta?
+          <router-link to="/account/forgot-password" class="font-semibold underline">Crie sua senha</router-link>
+          com o mesmo e-mail e veja seus pedidos.
+        </p>
         <button
           v-if="loginMode === 'both'"
           type="button"
