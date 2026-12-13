@@ -106,6 +106,12 @@ export interface CartView {
   total_cents?: number
 }
 
+export interface MarketingOptIn {
+  opted_in: boolean
+  origin: 'signup' | 'checkout' | 'account' | null
+  changed_at: string | null
+}
+
 export interface PublicUser {
   id: string
   email: string

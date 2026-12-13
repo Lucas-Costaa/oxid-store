@@ -17,10 +17,10 @@ pub const MAX_LIMIT: i64 = 100;
 
 const ABANDONED_CARTS_SQL: &str = r#"
 WITH consent AS (
-    SELECT DISTINCT ON (user_id) user_id, marketing
-    FROM consent_records
-    WHERE user_id IS NOT NULL
-    ORDER BY user_id, created_at DESC
+    SELECT DISTINCT ON (customer_id) customer_id, opted_in
+    FROM marketing_opt_ins
+    WHERE customer_id IS NOT NULL
+    ORDER BY customer_id, created_at DESC
 )
 SELECT c.id::text AS cart_id,
        u.id::text AS customer_id,
@@ -39,7 +39,7 @@ SELECT c.id::text AS cart_id,
        ) ORDER BY ci.created_at) AS items
 FROM carts c
 JOIN users u ON u.id = c.customer_id
-JOIN consent k ON k.user_id = u.id AND k.marketing
+JOIN consent k ON k.customer_id = u.id AND k.opted_in
 JOIN cart_items ci ON ci.cart_id = c.id
 JOIN product_variants v ON v.id = ci.variant_id
 JOIN products p ON p.id = v.product_id
@@ -52,8 +52,8 @@ ORDER BY GREATEST(c.updated_at, MAX(ci.updated_at)) DESC
 LIMIT $2
 "#;
 
-/// Carrinhos parados há pelo menos `idle_minutes`, só de clientes cuja última escolha de cookies
-/// aceitou marketing. Carrinho vazio, cliente sem conta e conta apagada não entram.
+/// Carrinhos parados há pelo menos `idle_minutes`, só de clientes com o aceite de marketing
+/// ligado na conta. Carrinho vazio, cliente sem conta e conta apagada não entram.
 pub async fn abandoned_carts(
     db: &DatabaseConnection,
     idle_minutes: Option<i64>,
@@ -108,8 +108,8 @@ SELECT c.id::text AS cart_id,
            'quantity', ci.quantity,
            'unit_price_cents', ci.unit_price_cents
        ) ORDER BY ci.created_at) AS items,
-       COALESCE((SELECT k.marketing FROM consent_records k
-                 WHERE k.user_id = c.customer_id
+       COALESCE((SELECT k.opted_in FROM marketing_opt_ins k
+                 WHERE k.customer_id = c.customer_id
                  ORDER BY k.created_at DESC LIMIT 1), false) AS marketing_consent
 FROM carts c
 JOIN cart_items ci ON ci.cart_id = c.id
@@ -122,7 +122,7 @@ LIMIT 1
 "#;
 
 /// O carrinho atual de um cliente, para a equipe da loja ver na tela dele. É dado operacional da
-/// própria loja, então não filtra por marketing; o consentimento vai junto para o plugin decidir
+/// própria loja, então não filtra por marketing; o aceite de marketing vai junto para o plugin decidir
 /// se pode contatar ou exportar. `None` quando o cliente não tem carrinho com itens.
 pub async fn customer_cart(db: &DatabaseConnection, customer_id: Uuid) -> Result<Option<Value>> {
     let row = db

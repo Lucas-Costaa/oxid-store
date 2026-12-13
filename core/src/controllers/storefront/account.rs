@@ -5,6 +5,8 @@ use uuid::Uuid;
 use crate::services::{
     account::{self, AddressInput, ChangePasswordInput, UpdateProfileInput},
     auth::AuthUser,
+    marketing::{self, MarketingOptInInput},
+    social_login,
 };
 
 pub(crate) async fn update_profile(
@@ -59,4 +61,20 @@ pub(crate) async fn delete_address(
 ) -> Result<Response> {
     account::delete_address(&ctx, auth.user.id, id).await?;
     format::empty()
+}
+
+pub(crate) async fn marketing_opt_in(auth: AuthUser, State(ctx): State<AppContext>) -> Result<Response> {
+    // A box ticked in a guest checkout shows up once the e-mail is proven.
+    social_login::link_guest_orders(&ctx.db, auth.user.id).await?;
+    format::json(marketing::status(&ctx.db, auth.user.id).await?)
+}
+
+pub(crate) async fn set_marketing_opt_in(
+    auth: AuthUser,
+    State(ctx): State<AppContext>,
+    Json(input): Json<MarketingOptInInput>,
+) -> Result<Response> {
+    social_login::link_guest_orders(&ctx.db, auth.user.id).await?;
+    marketing::record(&ctx.db, auth.user.id, input.opted_in, marketing::Origin::Account, None).await?;
+    format::json(marketing::status(&ctx.db, auth.user.id).await?)
 }

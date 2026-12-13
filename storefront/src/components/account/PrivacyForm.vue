@@ -1,11 +1,40 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { api, logoutCustomer } from '../../lib/api'
+import { onMounted, ref } from 'vue'
+import { api, formatDate, logoutCustomer, type MarketingOptIn } from '../../lib/api'
 
 const password = ref('')
 const confirmed = ref(false)
 const busy = ref(false)
 const error = ref('')
+
+const marketing = ref<MarketingOptIn | null>(null)
+const savingMarketing = ref(false)
+const ORIGINS: Record<string, string> = { signup: 'no cadastro', checkout: 'no checkout', account: 'nesta página' }
+
+onMounted(async () => {
+  try {
+    marketing.value = await api<MarketingOptIn>('/api/v1/storefront/account/marketing')
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Não foi possível carregar sua preferência'
+  }
+})
+
+async function setMarketing(event: Event) {
+  const input = event.target as HTMLInputElement
+  error.value = ''
+  savingMarketing.value = true
+  try {
+    marketing.value = await api<MarketingOptIn>('/api/v1/storefront/account/marketing', {
+      method: 'PUT',
+      body: JSON.stringify({ opted_in: input.checked }),
+    })
+  } catch (err) {
+    input.checked = !input.checked
+    error.value = err instanceof Error ? err.message : 'Não foi possível salvar sua preferência'
+  } finally {
+    savingMarketing.value = false
+  }
+}
 
 async function download() {
   error.value = ''
@@ -40,6 +69,15 @@ async function remove() {
 <template>
   <section class="bg-white rounded-3xl border border-stone-200 p-6 space-y-5">
     <h2 class="font-semibold text-stone-900">Seus dados</h2>
+    <div v-if="marketing" class="space-y-1">
+      <label class="flex items-start gap-2 text-sm text-stone-700">
+        <input type="checkbox" class="mt-1" :checked="marketing.opted_in" :disabled="savingMarketing" @change="setMarketing" />
+        Quero receber ofertas e novidades da loja por e-mail
+      </label>
+      <p v-if="marketing.changed_at" class="text-xs text-stone-500">
+        {{ marketing.opted_in ? 'Autorizado' : 'Retirado' }} {{ ORIGINS[marketing.origin ?? ''] ?? '' }} em {{ formatDate(marketing.changed_at) }}.
+      </p>
+    </div>
     <button type="button" class="rounded-xl border border-stone-300 hover:border-stone-900 px-4 py-2 text-sm font-medium cursor-pointer" @click="download">
       Baixar meus dados
     </button>

@@ -46,6 +46,8 @@ const ENDPOINTS: &[(&str, &str, Auth, Body, &str)] = &[
     ("POST", "/api/v1/storefront/auth/password/reset", Auth::Public, Body::Json(schema::<crate::services::password_reset::ResetPasswordInput>), "Set a new password with a reset token"),
     ("PATCH", "/api/v1/storefront/account/profile", Auth::Customer, Body::Json(schema::<crate::services::account::UpdateProfileInput>), "Update the profile"),
     ("POST", "/api/v1/storefront/account/password", Auth::Customer, Body::Json(schema::<crate::services::account::ChangePasswordInput>), "Change the password"),
+    ("GET", "/api/v1/storefront/account/marketing", Auth::Customer, Body::None, "Read the marketing opt-in, with date and origin"),
+    ("PUT", "/api/v1/storefront/account/marketing", Auth::Customer, Body::Json(schema::<crate::services::marketing::MarketingOptInInput>), "Turn the marketing opt-in on or off"),
     ("GET", "/api/v1/storefront/account/addresses", Auth::Customer, Body::None, "List addresses"),
     ("POST", "/api/v1/storefront/account/addresses", Auth::Customer, Body::Json(schema::<crate::services::account::AddressInput>), "Add an address"),
     ("PUT", "/api/v1/storefront/account/addresses/{id}", Auth::Customer, Body::Json(schema::<crate::services::account::AddressInput>), "Replace an address"),

@@ -122,8 +122,8 @@ the core runs for them, and the store owner approves each one when installing or
   entry for each run that writes. The core sets the plugin id; a plugin cannot read another
   plugin's data. Example: `oxid-store-plugin-storage-demo`.
 - [x] Read access through a host function, not SQL: `read_carts` returns abandoned carts, only for
-  customers whose latest cookie choice linked to their account accepted marketing.
-- [ ] Marketing opt-in on the customer account (signup, checkout and account page, with date and
+  customers who opted in to marketing on their account.
+- [x] Marketing opt-in on the customer account (signup, checkout and account page, with date and
   origin, off by default), used by `read_carts` instead of the cookie choice. Required before any
   plugin sends marketing messages by itself.
 - [ ] Read access to orders and products.

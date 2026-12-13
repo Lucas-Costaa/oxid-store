@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::services::marketing;
 use crate::{
     models::{
         cart_items, carts, discounts as discounts_model, order_items, order_messages, orders,
@@ -77,6 +78,10 @@ pub struct CheckoutInput {
     /// the values, and refuses a number that is not one of the options (`GET /storefront/installments`).
     /// Ignored for other payment methods.
     pub installments: Option<u8>,
+    /// The buyer ticked "I want to receive offers". `false` changes nothing: a checkout never
+    /// withdraws. For a guest it takes effect once the e-mail is proven.
+    #[serde(default)]
+    pub marketing_opt_in: bool,
     /// The customer's address, set by the controller from the request; the client cannot send it.
     #[serde(skip)]
     #[schemars(skip)]
@@ -1059,6 +1064,16 @@ pub async fn checkout_from_cart(
     }
     .insert(&txn)
     .await?;
+
+    if input.marketing_opt_in {
+        match (customer_id, input.customer_email.as_deref()) {
+            (Some(id), _) => {
+                marketing::record(&txn, id, true, marketing::Origin::Checkout, Some(order_id)).await?
+            }
+            (None, Some(email)) => marketing::record_guest(&txn, order_id, email).await?,
+            (None, None) => {}
+        }
+    }
 
     let mut order_items_payload: Vec<Value> = Vec::with_capacity(snapshots.len());
     for (variant_id, sku_snapshot, title_snapshot, quantity, unit_price_cents, unit_cost_cents) in

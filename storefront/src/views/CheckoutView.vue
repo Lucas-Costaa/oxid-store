@@ -21,6 +21,7 @@ import {
   type PaymentMethod,
   type CardInput,
   type ShippingRate,
+  type MarketingOptIn,
 } from '../lib/api'
 import CardForm from '../components/CardForm.vue'
 import CouponBox from '../components/CouponBox.vue'
@@ -60,6 +61,23 @@ const shippingRates = ref<(ShippingRate & { plugin_slug: string })[]>([])
 const selectedShippingCode = ref<string>('')
 const createdOrder = ref<OrderDetail | null>(null)
 const submitting = ref(false)
+// Off by default. Hidden for a customer who already said yes; leaving it unticked changes nothing.
+const marketingOptIn = ref(false)
+const alreadyOptedIn = ref(false)
+watch(
+  () => customer.value?.id,
+  async (id) => {
+    marketingOptIn.value = false
+    alreadyOptedIn.value = false
+    if (!id) return
+    try {
+      alreadyOptedIn.value = (await api<MarketingOptIn>('/api/v1/storefront/account/marketing')).opted_in
+    } catch {
+      // The box stays available; ticking it again records nothing new.
+    }
+  },
+  { immediate: true },
+)
 // A cart of only digital products needs no address and no shipping.
 const allDigital = computed(
   () => !!cart.value && cart.value.items.length > 0 && cart.value.items.every((i) => i.is_digital),
@@ -306,6 +324,7 @@ async function submitCheckout() {
         card: showCardForm.value ? card.value : undefined,
         installments: selectedMethod.value === 'credit_card' && selectedInstallments.value > 1 ? selectedInstallments.value : undefined,
         customer_email: address.email || null,
+        marketing_opt_in: marketingOptIn.value,
         shipping_service_code: selectedShippingCode.value || undefined,
         shipping_plugin_slug: selectedShippingRate.value?.plugin_slug || undefined,
         shipping_address: allDigital.value
@@ -758,6 +777,11 @@ async function copyPix() {
             </div>
           </div>
         </div>
+
+        <label v-if="!alreadyOptedIn" class="flex items-start gap-2 text-sm text-stone-700">
+          <input v-model="marketingOptIn" type="checkbox" class="mt-1" />
+          Quero receber ofertas e novidades da loja por e-mail
+        </label>
 
         <button
           type="submit"

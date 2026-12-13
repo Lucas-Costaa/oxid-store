@@ -561,7 +561,7 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
         tool_def(
             "get_customer",
             "customers",
-            "Returns full customer profile (including document, phone, external_id) and order history by UUID.",
+            "Returns full customer profile (including document, phone, external_id, marketing opt-in with date and origin) and order history by UUID.",
             json!({
                 "type": "object",
                 "required": ["id"],

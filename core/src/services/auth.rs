@@ -15,6 +15,7 @@ use crate::{
         account,
         audit::{self, AuditActor},
         events::{self, DomainEventInput},
+        marketing,
         rate_limit,
     },
 };
@@ -26,6 +27,9 @@ pub struct RegisterInput {
     pub password: String,
     pub document: Option<String>,
     pub phone: Option<String>,
+    /// The customer ticked "I want to receive offers". Off when absent.
+    #[serde(default)]
+    pub marketing_opt_in: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
@@ -202,6 +206,9 @@ pub async fn register_customer(ctx: &AppContext, input: RegisterInput) -> Result
         phone,
     )
     .await?;
+    if input.marketing_opt_in {
+        marketing::record(&ctx.db, user.id, true, marketing::Origin::Signup, None).await?;
+    }
     let (token, expires_in) = issue_token(ctx, &user)?;
 
     Ok(AuthResponse {

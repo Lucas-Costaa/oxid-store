@@ -402,7 +402,7 @@ a ready-made view of the data.
 
 | Resource | Host function | What it returns |
 | :--- | :--- | :--- |
-| `carts` | `read_carts` | Abandoned carts of customers who accepted marketing |
+| `carts` | `read_carts` | Abandoned carts of customers who opted in to marketing |
 
 `read_carts` takes `{"idle_minutes": 60, "limit": 50}` (both optional; 1 to 43200 minutes and 1 to
 100 carts) and returns `{"ok": true, "carts": [...]}`. Each cart has `cart_id`, `customer` (`id`,
@@ -411,11 +411,11 @@ a ready-made view of the data.
 
 Rules the core applies, not the plugin:
 
-- Only customers whose **latest cookie choice linked to their account** accepted marketing. The
-  cookie choice belongs to a browser, so a choice made while signed out is not linked to the
-  account and does not count. This is **not** permission to contact the customer: the store owner
-  needs their own legal basis for any message, until the account has its own marketing opt-in
-  (see the roadmap).
+- Only customers with the **marketing opt-in of their account** turned on. It is off by default; the
+  customer turns it on at signup, checkout or on the account page, and can withdraw it at any time.
+  The cookie choice does not count. A box ticked by a guest counts only after the e-mail is proven.
+  Signup with a password does not verify the e-mail: if your plugin sends messages, include a way to
+  stop receiving them.
 - Only active customer accounts with items in the cart. Deleted accounts never appear.
 - Reading counts toward the same limit of 500 host calls per run as storage.
 - The grant shows as `capability:read:carts`. An update that adds a resource needs a new approval.
@@ -444,8 +444,9 @@ and honest.
   request without asking you.
 - **Never log what you read or the config.** Messages can hold sign-in codes, and cart data holds
   names and e-mails.
-- **A cookie choice is not permission to contact.** `read_carts` only filters by the customer's
-  cookie choice. If your plugin messages customers, the store owner needs their own legal basis.
+- **Respect the opt-in.** `read_carts` only returns customers who opted in, so do not keep their
+  addresses to contact them later: the choice can be withdrawn. `read_customer_cart` returns every
+  cart and a `marketing_consent` flag: do not contact or export a customer when it is `false`.
 - **Say it in the README.** List each grant and why you need it, so the owner can compare it with
   what the review screen shows.
 

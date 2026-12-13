@@ -1,0 +1,15 @@
+{
+  "slug": "harness-reader",
+  "name": "Harness Reader (reads carts)",
+  "version": "0.1.0",
+  "author": "OxidStore",
+  "type": "integration",
+  "category": "other",
+  "description": "Shows what read_carts returns in a customer panel, for the development harness.",
+  "permissions": [],
+  "integration": {},
+  "capabilities": {
+    "read": ["carts"],
+    "admin_panels": [{ "slot": "customer.detail", "title": "Carts read" }]
+  }
+}

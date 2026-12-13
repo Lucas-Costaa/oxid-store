@@ -283,7 +283,14 @@ Um tema deve:
    `POST /api/v1/storefront/account/delete` com `{ "password" }`. A exclusão é recusada enquanto um pedido
    não estiver entregue ou cancelado.
 
-`src/lib/privacy.ts` na storefront incluída implementa tudo isso.
+5. **Oferecer o aceite de marketing**, desmarcado por padrão. Ele é separado da escolha de cookies.
+   Envie `marketing_opt_in: true` em `POST /api/v1/storefront/auth/register`,
+   `POST /api/v1/storefront/auth/code/verify` ou `POST /api/v1/storefront/checkout` quando a caixa estiver
+   marcada (deixar de enviar nunca retira o aceite). Na página da conta, *(JWT do cliente)*
+   `GET /api/v1/storefront/account/marketing` responde `{ "opted_in", "origin", "changed_at" }` e `PUT`
+   com `{ "opted_in": bool }` liga ou desliga.
+
+`src/lib/privacy.ts` e as páginas de conta e checkout da storefront incluída implementam tudo isso.
 
 ---
 

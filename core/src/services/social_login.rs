@@ -645,7 +645,7 @@ pub async fn link_guest_orders(
         vec![customer_id.into()],
     ))
     .await?;
-    Ok(())
+    crate::services::marketing::claim_guest_choices(db, customer_id).await
 }
 
 /// Whoever registered this address with a password never proved the mailbox, and may be someone
@@ -662,6 +662,9 @@ async fn close_unproven_account(
     ))
     .await?;
     db.execute_raw(statement("DELETE FROM password_resets WHERE user_id = $1", vec![user.id.into()]))
+        .await?;
+    // Their marketing choice was not the owner's either.
+    db.execute_raw(statement("DELETE FROM marketing_opt_ins WHERE customer_id = $1", vec![user.id.into()]))
         .await?;
     Ok(())
 }

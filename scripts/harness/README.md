@@ -16,7 +16,7 @@ Postgres container and drops it on `down.sh`.
 ## Commands
 
 ```bash
-scripts/harness/plugins/build.sh        # three fake packages -> scripts/harness/.build/*.oxid (Docker, optional)
+scripts/harness/plugins/build.sh        # four fake packages -> scripts/harness/.build/*.oxid (Docker, optional)
 scripts/harness/up.sh                   # build the core, new database, free port, wait for /_health
 scripts/harness/seed.sh                 # sample data through the API
 scripts/harness/scenarios/run-all.sh    # all scenarios (or run one file)
@@ -59,7 +59,8 @@ starts it when `HARNESS_ENV` is not `production` and passes its address to the c
 
 ## Fake plugins
 
-Sources are in `examples/plugin-harness-payment/` and `examples/plugin-harness-shipping/`, built
+Sources are in `examples/plugin-harness-payment/`, `examples/plugin-harness-shipping/` and
+`examples/plugin-harness-reader/`, built
 with the toolchain of `docs/PLUGINS_GUIDE.md` (Rust, `extism-pdk`, `rust:1.85-slim`, wasm32). No network.
 
 - `harness-payment`: `pix`, `boleto`, `credit_card`. Returns a `harness.invalid` payment URL. A payment
@@ -71,6 +72,8 @@ with the toolchain of `docs/PLUGINS_GUIDE.md` (Rust, `extism-pdk`, `rust:1.85-sl
   Both echo what the core sent in the payment payload (`installments`, `installment_fee_cents`,
   `amount_cents`, and `installments_received`, false when the core sent no `installments`), so a
   scenario can check what the plugin really received. Install one or the other, not both.
+- `harness-reader`: an integration plugin that shows in the customer panel what `read_carts` and
+  `read_customer_cart` return.
 - `harness-shipping`: setting `mode`: `ok` (two fixed rates), `fallback` (one fixed fallback rate),
   `fail` (the plugin errors, to test the checkout when shipping breaks).
 
@@ -81,6 +84,7 @@ Each prints `PASS:`/`FAIL:`/`SKIP:` lines and exits non-zero on a failure. They 
 
 | Scenario | Checks |
 | :--- | :--- |
+| `marketing-opt-in.sh` | The marketing opt-in: off by default (cookie consent does not count), signup, checkout, account page and withdrawal, a guest choice that only moves to the account once the e-mail is proven, the data export, account deletion, and `read_carts` following it (needs `harness-reader`, waits a minute for the cart to be idle). Needs `HARNESS_ENV=development`. |
 | `no-plugin.sh` | No plugin: payment methods empty, "price on request" keeps its price request link, a normal product goes to the cart, checkout is refused with a clear 4xx, installments only 1x. |
 | `coupon-scope.sh` | A scoped coupon discounts only matching lines and is refused when none match. |
 | `coupon-first-order.sh` | First-purchase coupons (signed-in and guest e-mail, a canceled order does not burn the use), the per-customer limit, old coupons unchanged, and coupon dates and buyer rules through the MCP. Needs `HARNESS_ENV=development` (pix-mock); skips otherwise. |

@@ -405,7 +405,7 @@ visão pronta dos dados.
 
 | Recurso | Função de host | O que devolve |
 | :--- | :--- | :--- |
-| `carts` | `read_carts` | Carrinhos abandonados de clientes que aceitaram marketing |
+| `carts` | `read_carts` | Carrinhos abandonados de clientes que aceitaram receber marketing |
 
 `read_carts` recebe `{"idle_minutes": 60, "limit": 50}` (ambos opcionais; de 1 a 43200 minutos e de 1 a
 100 carrinhos) e devolve `{"ok": true, "carts": [...]}`. Cada carrinho tem `cart_id`, `customer` (`id`,
@@ -414,10 +414,10 @@ visão pronta dos dados.
 
 Regras que o core aplica, não o plugin:
 
-- Somente clientes cuja **última escolha de cookies vinculada à conta** aceitou marketing. A escolha de
-  cookies pertence a um navegador, então uma escolha feita sem estar logado não fica vinculada à conta e
-  não conta. Isso **não** é permissão para contatar o cliente: o dono da loja precisa da sua própria base
-  legal para qualquer mensagem, até que a conta tenha seu próprio aceite de marketing (veja o roadmap).
+- Somente clientes com o **aceite de marketing da conta** ligado. Ele vem desligado; o cliente liga no
+  cadastro, no checkout ou na página da conta, e pode retirar quando quiser. A escolha de cookies não
+  conta. Uma caixa marcada por um visitante só vale depois que o e-mail é comprovado. O cadastro com
+  senha não verifica o e-mail: se o seu plugin envia mensagens, inclua um jeito de parar de recebê-las.
 - Somente contas de clientes ativas com itens no carrinho. Contas excluídas nunca aparecem.
 - A leitura conta para o mesmo limite de 500 chamadas de host por execução que o armazenamento.
 - A permissão aparece como `capability:read:carts`. Uma atualização que adiciona um recurso precisa de
@@ -448,9 +448,9 @@ revisão seja curta e honesta.
   possa atender a um pedido de privacidade sem precisar falar com você.
 - **Nunca registre em log o que você leu nem a config.** As mensagens podem conter códigos de login, e
   os dados de carrinho contêm nomes e e-mails.
-- **Uma escolha de cookies não é permissão para contatar.** `read_carts` apenas filtra pela escolha de
-  cookies do cliente. Se o seu plugin envia mensagens a clientes, o dono da loja precisa da sua própria
-  base legal.
+- **Respeite o aceite.** `read_carts` só devolve clientes que aceitaram, então não guarde os endereços
+  para contatar depois: o aceite pode ser retirado. `read_customer_cart` devolve qualquer carrinho e o
+  campo `marketing_consent`: não contate nem exporte um cliente quando ele for `false`.
 - **Diga isso no README.** Liste cada permissão e por que você precisa dela, para que o dono da loja
   possa compará-la com o que a tela de revisão mostra.
 

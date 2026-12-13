@@ -174,6 +174,10 @@ reviewed for your business), and register analytics or marketing scripts. They l
 visitor consents. Consent records keep a random browser identifier, the choice and the policy version,
 without IP address.
 
+The marketing opt-in is a separate choice on the customer account, off by default, stored with date
+and origin (signup, checkout or account page). The customer page of the Admin shows it, the store
+cannot change it, and it goes with the data export and the account deletion.
+
 A customer deletes the account in the storefront, or you do it on the customer page of the Admin.
 Names, e-mail, document, phone, addresses, carts and order messages are erased. Orders stay with their
 amounts, items and region (postal code, city, state, country). This cannot be undone. Copies also live

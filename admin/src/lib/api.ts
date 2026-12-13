@@ -422,6 +422,11 @@ export interface CustomerSummary {
 }
 
 export interface CustomerDetail extends CustomerSummary {
+  marketing_opt_in: {
+    opted_in: boolean
+    origin: 'signup' | 'checkout' | 'account' | null
+    changed_at: string | null
+  }
   orders: OrderDetail[]
 }
 

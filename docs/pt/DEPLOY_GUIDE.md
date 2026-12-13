@@ -174,6 +174,10 @@ revisão para o seu negócio) e cadastre scripts de análise ou marketing. Eles 
 visitante consente. Os registros de consentimento guardam um identificador aleatório do navegador, a escolha e a versão da política,
 sem endereço IP.
 
+O aceite de marketing é uma escolha separada, na conta do cliente, desligada por padrão e guardada com
+data e origem (cadastro, checkout ou página da conta). A página do cliente no Admin mostra o aceite, a
+loja não pode alterá-lo, e ele entra na cópia dos dados e sai com a exclusão da conta.
+
 O cliente exclui a conta na storefront, ou você faz isso na página do cliente no Admin.
 Nomes, e-mail, documento, telefone, endereços, carrinhos e mensagens de pedidos são apagados. Os pedidos permanecem com seus
 valores, itens e região (CEP, cidade, estado, país). Isso não pode ser desfeito. Existem cópias também

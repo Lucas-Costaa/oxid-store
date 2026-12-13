@@ -122,8 +122,8 @@ o core executa por eles, e o dono da loja aprova cada uma ao instalar ou atualiz
   Audit Log para cada execução que grava. O core define o id do plugin; um plugin não consegue ler os dados de outro
   plugin. Exemplo: `oxid-store-plugin-storage-demo`.
 - [x] Acesso de leitura por uma função do host, não por SQL: `read_carts` devolve carrinhos abandonados, somente para
-  clientes cuja última escolha de cookies, vinculada à conta, aceitou marketing.
-- [ ] Opt-in de marketing na conta do cliente (cadastro, checkout e página da conta, com data e
+  clientes que aceitaram receber marketing na conta.
+- [x] Opt-in de marketing na conta do cliente (cadastro, checkout e página da conta, com data e
   origem, desligado por padrão), usado pelo `read_carts` no lugar da escolha de cookies. Necessário antes de qualquer
   plugin enviar mensagens de marketing por conta própria.
 - [ ] Acesso de leitura a pedidos e produtos.

@@ -2,6 +2,16 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+
+- Marketing opt-in on the customer account: a box at signup, at checkout (guests too) and on the account page, off by default, stored with date and origin, and withdrawable. It is in the customer's data export, shown on the customer page of the Admin, and removed with the account. New routes `GET` and `PUT /api/v1/storefront/account/marketing`, and `marketing_opt_in` on signup, code sign-in and checkout. Migration `m20250219_000380`.
+
+### Changed
+
+- `read_carts` (and `marketing_consent` of `read_customer_cart`) follows this opt-in instead of the cookie choice. Nothing is copied from cookie choices: after updating, plugins see no abandoned cart until customers opt in. Custom themes need to add the box.
+
 ## 0.0.15-beta · 2026-12-13
 
 ### Fixed
