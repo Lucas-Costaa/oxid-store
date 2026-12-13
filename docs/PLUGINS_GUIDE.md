@@ -397,19 +397,59 @@ manifest, the store owner approves it on install, and the core exposes a host fu
 a ready-made view of the data.
 
 ```json
-"capabilities": { "read": ["carts"] }
+"capabilities": { "read": ["orders", "products"] }
 ```
 
 | Resource | Host function | What it returns |
 | :--- | :--- | :--- |
 | `carts` | `read_carts` | Abandoned carts of customers who accepted marketing |
+| `orders` | `read_orders` | Orders and their items, without personal data |
+| `products` | `read_products` | Products and variants, drafts included, without cost |
+
+Declare only the kinds you use: a module that imports the function of a kind it did not declare is
+refused.
 
 `read_carts` takes `{"idle_minutes": 60, "limit": 50}` (both optional; 1 to 43200 minutes and 1 to
 100 carts) and returns `{"ok": true, "carts": [...]}`. Each cart has `cart_id`, `customer` (`id`,
 `name`, `email`), `currency`, `last_activity_at`, `subtotal_cents` and `items` (`sku`, `product`,
 `variant`, `quantity`, `unit_price_cents`), newest activity first.
 
-Rules the core applies, not the plugin:
+### `read_orders` and `read_products`
+
+Both take `{"limit": 50, "cursor": "..."}` (both optional; 1 to 100 records) and return
+`{"ok": true, "orders": [...], "next_cursor": "...", "has_more": false}` (`products` for
+`read_products`), oldest first. A page also closes early when its records pass 256 KB, so trust
+`has_more`, not the number of records.
+
+- `next_cursor` is the position after the last record you got. Keep it (for example with
+  `store_set`) and send it next time to get only newer records. When there is nothing new, you get the
+  same cursor back. Treat it as an opaque string.
+- The order is the creation date, so a change to an old record does not show up again. For order
+  changes, subscribe to the `order.*` events. A record saved at the very moment you read can be
+  missed: walk from the start from time to time if you need every record.
+- An order has `order_id`, `order_number`, `status`, `customer_id` (null for guests),
+  `payment_method`, `subtotal_cents`, `shipping_cents`, `discount_cents`, `installment_fee_cents`,
+  `total_cents`, `created_at`, `updated_at`, `item_count` and `items` (at most 200: `variant_id`,
+  `product_id`, `sku`, `title`, `quantity`, `unit_price_cents`). It has **no** name, e-mail, address,
+  document, coupon code or payment data. If you need the address for an order you are told about, use
+  `order_details` on events, which the owner approves on its own.
+- A product has `product_id`, `title`, `slug`, `brand`, `status`, `product_type`, `price_on_request`,
+  `created_at`, `updated_at`, `variant_count` and `variants` (at most 200: `variant_id`, `sku`,
+  `title`, `gtin`, `price_cents`, `compare_at_price_cents`, `stock_quantity`). Cost is never included.
+- All amounts are integer cents.
+
+```rust
+#[host_fn]
+extern "ExtismHost" {
+    fn read_orders(input: String) -> String;
+}
+```
+
+### Rules
+
+The core applies them, not the plugin.
+
+For `read_carts`:
 
 - Only customers whose **latest cookie choice linked to their account** accepted marketing. The
   cookie choice belongs to a browser, so a choice made while signed out is not linked to the
@@ -417,8 +457,15 @@ Rules the core applies, not the plugin:
   needs their own legal basis for any message, until the account has its own marketing opt-in
   (see the roadmap).
 - Only active customer accounts with items in the cart. Deleted accounts never appear.
+
+For every kind:
+
 - Reading counts toward the same limit of 500 host calls per run as storage.
-- The grant shows as `capability:read:carts`. An update that adds a resource needs a new approval.
+- Each kind is its own grant (`capability:read:carts`, `capability:read:orders`,
+  `capability:read:products`), listed in plain words on the approval screen. An update that adds one
+  needs a new approval and turns the plugin off until it gets it.
+- Each run that reads gets one Audit Log entry (`plugin_data.read`) with the number of records of each
+  kind.
 
 Read access plus an external host in `permissions` lets a plugin send this data out. The owner sees
 both grants together, so approve them only for a plugin you trust.
