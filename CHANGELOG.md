@@ -2,6 +2,12 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+
+- Documentation site: per-page search titles and descriptions, canonical and social tags, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`, last-updated dates and addresses without `.html` (the old ones still open).
+
 ## 0.0.16-beta · 2026-12-13
 
 ### Added
