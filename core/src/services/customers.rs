@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::services::marketing;
 use crate::{
     models::{orders, users},
     services::{
@@ -78,6 +79,8 @@ pub struct CustomerDetail {
     pub orders_count: u64,
     pub total_spent_cents: i64,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
+    /// The customer's own choice. Read only: the store cannot opt anyone in.
+    pub marketing_opt_in: marketing::MarketingOptIn,
     pub orders: Vec<OrderDetail>,
 }
 
@@ -259,6 +262,7 @@ pub async fn get_customer_detail(ctx: &AppContext, id: Uuid) -> Result<CustomerD
         orders_count,
         total_spent_cents,
         created_at: user.created_at,
+        marketing_opt_in: marketing::status(&ctx.db, user.id).await?,
         orders: paginated_orders.items,
     })
 }

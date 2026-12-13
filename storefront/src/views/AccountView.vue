@@ -43,6 +43,7 @@ const form = reactive({
   name: '',
   email: '',
   password: '',
+  marketing_opt_in: false,
 })
 
 async function loadOrders() {
@@ -69,7 +70,7 @@ async function submit() {
     const body =
       mode.value === 'login'
         ? { email: form.email, password: form.password }
-        : { name: form.name, email: form.email, password: form.password }
+        : { name: form.name, email: form.email, password: form.password, marketing_opt_in: form.marketing_opt_in }
 
     const res = await api<AuthResponse>(endpoint, {
       method: 'POST',
@@ -120,7 +121,7 @@ async function verifyCode() {
   try {
     const res = await api<AuthResponse>('/api/v1/storefront/auth/code/verify', {
       method: 'POST',
-      body: JSON.stringify({ challenge_id: challengeId.value, code: code.value }),
+      body: JSON.stringify({ challenge_id: challengeId.value, code: code.value, marketing_opt_in: form.marketing_opt_in }),
     })
     await saveCustomerAuth(res)
     challengeId.value = ''
@@ -292,6 +293,10 @@ watch(() => customer.value?.id, loadOrders, { immediate: true })
             class="field"
           />
         </div>
+        <label class="flex items-start gap-2 text-sm text-stone-700">
+          <input v-model="form.marketing_opt_in" type="checkbox" class="mt-1" />
+          Quero receber ofertas e novidades da loja por e-mail
+        </label>
         <button
           type="submit"
           :disabled="loading"
@@ -410,6 +415,10 @@ watch(() => customer.value?.id, loadOrders, { immediate: true })
             class="field"
           />
         </div>
+        <label v-if="mode === 'register'" class="flex items-start gap-2 text-sm text-stone-700">
+          <input v-model="form.marketing_opt_in" type="checkbox" class="mt-1" />
+          Quero receber ofertas e novidades da loja por e-mail
+        </label>
 
         <button
           type="submit"

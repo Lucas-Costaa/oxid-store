@@ -57,6 +57,7 @@ const isNew = (key: string) => props.newGrants?.includes(key)
     >
       <strong>{{ t('access.riskTitle') }}</strong>
       {{ t('access.risk', { hosts: hosts.join(', ') }) }}
+      {{ t('access.hostsOnly') }}
     </p>
     <p
       v-else-if="readsCustomerData"

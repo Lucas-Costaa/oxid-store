@@ -3239,6 +3239,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "extism",
+ "glob",
  "lettre",
  "loco-rs",
  "migration",
@@ -3257,6 +3258,7 @@ dependencies = [
  "tower",
  "tracing",
  "ureq",
+ "url",
  "uuid",
  "zip",
 ]

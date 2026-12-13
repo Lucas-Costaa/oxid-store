@@ -47,6 +47,7 @@ pub async fn chat(ctx: &AppContext, mut input: AiChatInput) -> Result<AiChatOutp
     let manifest = manager::parse_manifest(model.manifest.clone())?;
     let config = crypto::decrypt_config(&model.config_encrypted)?;
     let allowed_hosts = manager::storage_allowed_hosts(&manifest, &config);
+    let egress = manager::egress(ctx, &model, &manifest, allowed_hosts).await?;
     input.config = config;
 
     let payload = serde_json::to_value(&input)
@@ -56,7 +57,7 @@ pub async fn chat(ctx: &AppContext, mut input: AiChatInput) -> Result<AiChatOutp
         manager::plugins_base_path(ctx)
             .join(&model.slug)
             .join("plugin.wasm"),
-        allowed_hosts,
+        egress,
         "chat".to_string(),
         payload,
     )

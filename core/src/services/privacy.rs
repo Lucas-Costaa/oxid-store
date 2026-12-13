@@ -24,6 +24,7 @@ use crate::{
         after_sales,
         audit::{self, AuditActor},
         events::{self, DomainEventInput},
+        marketing,
     },
 };
 
@@ -253,6 +254,10 @@ pub async fn export(ctx: &AppContext, user: &users::Model) -> Result<Value> {
         "addresses": addresses,
         "orders": exported,
         "consents": consents,
+        "marketing_opt_in": {
+            "current": marketing::status(&ctx.db, user.id).await?,
+            "history": marketing::history(&ctx.db, user.id).await?,
+        },
         "reviews": super::reviews::export_for_customer(ctx, user.id).await?,
     }))
 }
@@ -408,6 +413,7 @@ pub async fn anonymize(ctx: &AppContext, customer_id: Uuid, actor: &AuditActor) 
         .filter(email_outbox::Column::Recipient.eq(&email))
         .exec(&txn)
         .await?;
+    marketing::erase(&txn, customer_id, &email).await?;
     consent_records::Entity::update_many()
         .col_expr(consent_records::Column::UserId, Expr::value(None::<Uuid>))
         .filter(consent_records::Column::UserId.eq(customer_id))

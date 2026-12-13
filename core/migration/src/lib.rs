@@ -58,6 +58,8 @@ mod m20250206_000250_alert_digest;
 mod m20250207_000260_product_tags;
 mod m20250217_000360_product_reviews;
 mod m20250218_000370_guest_order_email;
+mod m20250219_000380_marketing_opt_in;
+mod m20250220_000390_plugin_outbound;
 
 pub struct Migrator;
 
@@ -123,6 +125,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20250216_000350_social_login_binding::Migration),
             Box::new(m20250217_000360_product_reviews::Migration),
             Box::new(m20250218_000370_guest_order_email::Migration),
+            Box::new(m20250219_000380_marketing_opt_in::Migration),
+            Box::new(m20250220_000390_plugin_outbound::Migration),
         ]
     }
 }

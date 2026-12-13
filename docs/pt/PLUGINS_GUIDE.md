@@ -405,7 +405,7 @@ visão pronta dos dados.
 
 | Recurso | Função de host | O que devolve |
 | :--- | :--- | :--- |
-| `carts` | `read_carts` | Carrinhos abandonados de clientes que aceitaram marketing |
+| `carts` | `read_carts` | Carrinhos abandonados de clientes que aceitaram receber marketing |
 | `orders` | `read_orders` | Pedidos e seus itens, sem dados pessoais |
 | `products` | `read_products` | Produtos e variações, inclusive rascunhos, sem o custo |
 
@@ -454,10 +454,10 @@ Quem aplica é o core, não o plugin.
 
 Para `read_carts`:
 
-- Somente clientes cuja **última escolha de cookies vinculada à conta** aceitou marketing. A escolha de
-  cookies pertence a um navegador, então uma escolha feita sem estar logado não fica vinculada à conta e
-  não conta. Isso **não** é permissão para contatar o cliente: o dono da loja precisa da sua própria base
-  legal para qualquer mensagem, até que a conta tenha seu próprio aceite de marketing (veja o roadmap).
+- Somente clientes com o **aceite de marketing da conta** ligado. Ele vem desligado; o cliente liga no
+  cadastro, no checkout ou na página da conta, e pode retirar quando quiser. A escolha de cookies não
+  conta. Uma caixa marcada por um visitante só vale depois que o e-mail é comprovado. O cadastro com
+  senha não verifica o e-mail: se o seu plugin envia mensagens, inclua um jeito de parar de recebê-las.
 - Somente contas de clientes ativas com itens no carrinho. Contas excluídas nunca aparecem.
 
 Para todos os tipos:
@@ -472,6 +472,36 @@ Para todos os tipos:
 Acesso de leitura mais um host externo em `permissions` permite que um plugin envie esses dados para
 fora. O dono da loja vê as duas permissões juntas, então aprove-as somente para um plugin em que você
 confia.
+
+## Requisições de saída {#outbound-requests}
+
+O núcleo faz toda requisição HTTP que o plugin pede (o `http::request` normal do PDK; nada muda no
+seu código) e aplica estas regras:
+
+- Só os hosts de `permissions` (e, em plugins `storage`, `email` e `ai`, o host de
+  `config.endpoint`). Endereços de metadata de nuvem são sempre recusados.
+- Um redirecionamento só é seguido para um host liberado. Um `307` ou `308` de uma requisição com
+  corpo não é seguido: o plugin recebe essa resposta.
+- Um plugin com `capabilities.read` só alcança hosts que o dono aprovou. Ligar o plugin aprova os
+  hosts do manifest, e uma atualização que acrescenta um host o desliga até o dono ligar de novo.
+  Esse plugin precisa escrever cada host: padrões como `*.example.com` são recusados.
+- Cada requisição é registrada com host, porta, método, função, tamanhos, status HTTP e se foi
+  enviada, bloqueada ou falhou. Caminho, query, cabeçalhos e corpo nunca são registrados. O dono vê
+  isso na página do plugin, em `GET /api/v1/admin/plugins/{slug}/outbound` e na ferramenta MCP
+  `list_plugin_outbound`. Os registros ficam por 90 dias.
+
+### Testando a versão nova antes de ela substituir a atual (`self_test`) {#testing-a-new-version-self-test}
+
+Exporte `self_test` para se conferir antes de a atualização assumir. Com o plugin ligado e os campos
+obrigatórios preenchidos, o núcleo o chama no pacote novo, antes de gravar qualquer coisa, com
+`{"config": {...}}`. Responda `{"ok": true}`. Qualquer outra resposta (`{"ok": false, "error": "..."}`),
+um erro ou o tempo limite (10 segundos) recusa a atualização, e a versão em uso continua.
+
+- Não cobre, envie nem crie nada: use uma chamada só de leitura, como conferir a chave da API.
+- Dados da loja e armazenamento do plugin não estão disponíveis: `store_*` e `read_*` respondem com erro.
+- A rede só alcança hosts que a versão em uso já usa. Um host acrescentado pela atualização ainda não
+  foi aprovado, então não o chame aqui.
+- Um plugin sem `self_test` é conferido apenas pelas funções que precisa exportar, como antes.
 
 ## Escrevendo um plugin em que o dono da loja possa confiar {#writing-a-plugin-the-owner-can-trust}
 
@@ -494,9 +524,9 @@ revisão seja curta e honesta.
   possa atender a um pedido de privacidade sem precisar falar com você.
 - **Nunca registre em log o que você leu nem a config.** As mensagens podem conter códigos de login, e
   os dados de carrinho contêm nomes e e-mails.
-- **Uma escolha de cookies não é permissão para contatar.** `read_carts` apenas filtra pela escolha de
-  cookies do cliente. Se o seu plugin envia mensagens a clientes, o dono da loja precisa da sua própria
-  base legal.
+- **Respeite o aceite.** `read_carts` só devolve clientes que aceitaram, então não guarde os endereços
+  para contatar depois: o aceite pode ser retirado. `read_customer_cart` devolve qualquer carrinho e o
+  campo `marketing_consent`: não contate nem exporte um cliente quando ele for `false`.
 - **Diga isso no README.** Liste cada permissão e por que você precisa dela, para que o dono da loja
   possa compará-la com o que a tela de revisão mostra.
 

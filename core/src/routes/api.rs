@@ -88,6 +88,8 @@ fn storefront_account() -> Routes {
     Routes::new()
         .prefix("/api/v1/storefront/account")
         .add("/profile", patch(handlers::update_profile))
+        .add("/marketing", get(handlers::marketing_opt_in))
+        .add("/marketing", put(handlers::set_marketing_opt_in).layer(from_fn(rate_limit::consent)))
         .add("/password", post(handlers::change_password).layer(from_fn(rate_limit::password)))
         .add("/addresses", get(handlers::list_addresses))
         .add("/addresses", post(handlers::create_address))
@@ -447,6 +449,7 @@ fn admin_plugins() -> Routes {
         .add("/{slug}", delete(handlers::remove))
         .add("/{slug}/test", post(handlers::test))
         .add("/{slug}/versions", get(handlers::list_versions))
+        .add("/{slug}/outbound", get(handlers::outbound_report))
         .add(
             "/{slug}/versions/{version}/activate",
             post(handlers::activate_version),

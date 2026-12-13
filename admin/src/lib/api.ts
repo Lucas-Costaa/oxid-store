@@ -422,6 +422,11 @@ export interface CustomerSummary {
 }
 
 export interface CustomerDetail extends CustomerSummary {
+  marketing_opt_in: {
+    opted_in: boolean
+    origin: 'signup' | 'checkout' | 'account' | null
+    changed_at: string | null
+  }
   orders: OrderDetail[]
 }
 
@@ -815,6 +820,19 @@ export interface AfterSales {
   returns: ReturnRequest[]
   refunds: Refund[]
   refunded_cents: number
+}
+
+export interface PluginOutboundReport {
+  retention_days: number
+  destinations: {
+    host: string
+    requests: number
+    blocked: number
+    failed: number
+    request_bytes: number
+    response_bytes: number
+    last_at: string
+  }[]
 }
 
 export interface PluginJob {

@@ -402,7 +402,7 @@ a ready-made view of the data.
 
 | Resource | Host function | What it returns |
 | :--- | :--- | :--- |
-| `carts` | `read_carts` | Abandoned carts of customers who accepted marketing |
+| `carts` | `read_carts` | Abandoned carts of customers who opted in to marketing |
 | `orders` | `read_orders` | Orders and their items, without personal data |
 | `products` | `read_products` | Products and variants, drafts included, without cost |
 
@@ -451,11 +451,11 @@ The core applies them, not the plugin.
 
 For `read_carts`:
 
-- Only customers whose **latest cookie choice linked to their account** accepted marketing. The
-  cookie choice belongs to a browser, so a choice made while signed out is not linked to the
-  account and does not count. This is **not** permission to contact the customer: the store owner
-  needs their own legal basis for any message, until the account has its own marketing opt-in
-  (see the roadmap).
+- Only customers with the **marketing opt-in of their account** turned on. It is off by default; the
+  customer turns it on at signup, checkout or on the account page, and can withdraw it at any time.
+  The cookie choice does not count. A box ticked by a guest counts only after the e-mail is proven.
+  Signup with a password does not verify the e-mail: if your plugin sends messages, include a way to
+  stop receiving them.
 - Only active customer accounts with items in the cart. Deleted accounts never appear.
 
 For every kind:
@@ -469,6 +469,36 @@ For every kind:
 
 Read access plus an external host in `permissions` lets a plugin send this data out. The owner sees
 both grants together, so approve them only for a plugin you trust.
+
+## Outbound Requests
+
+The core makes every HTTP request a plugin asks for (the usual `http::request` of the PDK; nothing
+changes in your code) and applies these rules:
+
+- Only hosts in `permissions` (and, for `storage`, `email` and `ai` plugins, the host of
+  `config.endpoint`). Cloud metadata addresses are always refused.
+- A redirect is followed only to an allowed host. A `307` or `308` of a request with a body is not
+  followed: your plugin receives that response.
+- A plugin with `capabilities.read` reaches only hosts the owner approved. Turning the plugin on
+  approves the hosts in its manifest, and an update that adds a host turns it off until the owner
+  turns it on again. Such a plugin must name each host: patterns like `*.example.com` are refused.
+- Each request is logged with host, port, method, function, sizes, HTTP status and whether it was
+  sent, blocked or failed. Paths, query strings, headers and bodies are never logged. The owner sees
+  it on the plugin's page, in `GET /api/v1/admin/plugins/{slug}/outbound` and in the MCP tool
+  `list_plugin_outbound`. Entries are kept for 90 days.
+
+### Testing a new version before it replaces the running one (`self_test`)
+
+Export `self_test` to check yourself before an update takes over. When the plugin is on and its
+required settings are filled, the core calls it in the new package, before writing anything, with
+`{"config": {...}}`. Answer `{"ok": true}`. Any other answer (`{"ok": false, "error": "..."}`), an
+error or a timeout (10 seconds) refuses the update and the running version stays.
+
+- Do not charge, send or create anything: use a read-only call, such as checking the API key.
+- Store data and plugin storage are not available: `store_*` and `read_*` answer with an error.
+- The network reaches only hosts the running version already uses. A host that the update adds is not
+  approved yet, so do not call it here.
+- A plugin without `self_test` is checked only for the functions it must export, as before.
 
 ## Writing a Plugin the Owner Can Trust
 
@@ -491,8 +521,9 @@ and honest.
   request without asking you.
 - **Never log what you read or the config.** Messages can hold sign-in codes, and cart data holds
   names and e-mails.
-- **A cookie choice is not permission to contact.** `read_carts` only filters by the customer's
-  cookie choice. If your plugin messages customers, the store owner needs their own legal basis.
+- **Respect the opt-in.** `read_carts` only returns customers who opted in, so do not keep their
+  addresses to contact them later: the choice can be withdrawn. `read_customer_cart` returns every
+  cart and a `marketing_consent` flag: do not contact or export a customer when it is `false`.
 - **Say it in the README.** List each grant and why you need it, so the owner can compare it with
   what the review screen shows.
 

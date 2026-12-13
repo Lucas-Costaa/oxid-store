@@ -561,7 +561,7 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
         tool_def(
             "get_customer",
             "customers",
-            "Returns full customer profile (including document, phone, external_id) and order history by UUID.",
+            "Returns full customer profile (including document, phone, external_id, marketing opt-in with date and origin) and order history by UUID.",
             json!({
                 "type": "object",
                 "required": ["id"],
@@ -1072,6 +1072,12 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
             obj(&["slug"], json!({ "slug": { "type": "string" } })),
         ),
         tool_def(
+            "list_plugin_outbound",
+            "plugins",
+            "Shows the HTTP requests a plugin made or tried to make: host, size, status and whether it was blocked. Never paths or bodies.",
+            obj(&["slug"], json!({ "slug": { "type": "string" } })),
+        ),
+        tool_def(
             "list_audit_logs",
             "system",
             "Searches the audit log: who changed what and when. Filter by entity_type, entity_id, actor, action prefix and date range.",
@@ -1248,7 +1254,7 @@ pub(crate) fn required_scope_for_tool(name: &str) -> Option<&'static str> {
         "list_discounts" | "create_discount" | "update_discount" | "toggle_discount"
         | "delete_discount" => Some("discounts"),
         "list_plugins" | "toggle_plugin" | "get_plugin" | "update_plugin_config" | "test_plugin"
-        | "list_plugin_versions" => Some("plugins"),
+        | "list_plugin_versions" | "list_plugin_outbound" => Some("plugins"),
         "list_webhooks" | "create_webhook" | "delete_webhook" | "get_webhook" | "update_webhook"
         | "rotate_webhook_secret" | "send_webhook_test" | "list_webhook_deliveries"
         | "redeliver_webhook" => Some("webhooks"),
@@ -1804,6 +1810,11 @@ pub(crate) async fn execute_tool(
         "list_plugin_versions" => Ok(serde_json::to_value(
             plugin_versions::list(ctx, slug_arg(&args)?).await?,
         )?),
+        "list_plugin_outbound" => {
+            let slug = slug_arg(&args)?;
+            plugin_manager::find_plugin(ctx, slug).await?;
+            Ok(serde_json::to_value(crate::plugins::outbound::report(&ctx.db, slug).await?)?)
+        }
         "list_audit_logs" => {
             let filter: ListAuditLogsFilter = parse_args(args)?;
             Ok(serde_json::to_value(audit::list_audit_logs(ctx, filter).await?)?)

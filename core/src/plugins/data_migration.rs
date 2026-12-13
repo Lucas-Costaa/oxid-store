@@ -123,6 +123,7 @@ async fn restore(db: &DatabaseConnection, plugin_id: Uuid, data_version: i32) ->
 /// Chama `migrate` na versão nova. O plugin lê e grava só os próprios dados.
 async fn run_migrate(
     ctx: &AppContext,
+    before: &plugins_model::Model,
     plugin: &plugins_model::Model,
     next: &PluginManifest,
     change: DataChange,
@@ -140,7 +141,7 @@ async fn run_migrate(
     };
     let output = wasm_host::call_extism_json_with_host(
         manager::plugins_base_path(ctx).join(&plugin.slug).join("plugin.wasm"),
-        next.permissions.clone(),
+        manager::egress_before_approval(ctx, before, next, next.permissions.clone()).await?,
         "migrate".to_string(),
         json!({
             "from": change.from,
@@ -213,7 +214,7 @@ pub async fn apply_with_data(
     let version_was_known = versions::find(ctx, before.id, &next.version).await?.is_some();
     let view = manager::apply_version(ctx, existing, next, wasm, config).await?;
     let updated = manager::find_plugin(ctx, &view.slug).await?;
-    match run_migrate(ctx, &updated, next, change).await {
+    match run_migrate(ctx, &before, &updated, next, change).await {
         Ok(()) => {
             set_version(&ctx.db, before.id, to).await?;
             audit::record(

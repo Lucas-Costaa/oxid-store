@@ -283,7 +283,14 @@ A theme must:
    `POST /api/v1/storefront/account/delete` with `{ "password" }`. Deletion is refused while an order
    is not delivered or canceled.
 
-`src/lib/privacy.ts` in the bundled storefront implements all of this.
+5. **Offer the marketing opt-in**, unticked by default. It is separate from the cookie choice.
+   Send `marketing_opt_in: true` with `POST /api/v1/storefront/auth/register`,
+   `POST /api/v1/storefront/auth/code/verify` or `POST /api/v1/storefront/checkout` when the box is
+   ticked (leaving it out never withdraws). On the account page, *(Customer JWT)*
+   `GET /api/v1/storefront/account/marketing` answers `{ "opted_in", "origin", "changed_at" }` and
+   `PUT` with `{ "opted_in": bool }` turns it on or off.
+
+`src/lib/privacy.ts` and the account and checkout pages of the bundled storefront implement all of this.
 
 ---
 

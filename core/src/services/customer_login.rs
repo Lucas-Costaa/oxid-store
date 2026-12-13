@@ -39,6 +39,9 @@ pub struct RequestCodeInput {
 pub struct VerifyCodeInput {
     pub challenge_id: Uuid,
     pub code: String,
+    /// The customer ticked "I want to receive offers". Off when absent; `false` changes nothing.
+    #[serde(default)]
+    pub marketing_opt_in: bool,
 }
 
 /// The same answer whether or not the e-mail has an account.
@@ -194,9 +197,11 @@ pub async fn verify(
     }
 
     // Owning the mailbox is the proof. A new address gets an account, with a password nobody knows.
+    let mut opt_in_origin = crate::services::marketing::Origin::Account;
     let user = match users::find_by_email(&ctx.db, &challenge.email).await? {
         Some(user) => user,
         None => {
+            opt_in_origin = crate::services::marketing::Origin::Signup;
             let name = challenge
                 .email
                 .split('@')
@@ -218,6 +223,9 @@ pub async fn verify(
     }
 
     super::social_login::mark_email_verified(&ctx.db, user.id).await?;
+    if input.marketing_opt_in {
+        crate::services::marketing::record(&ctx.db, user.id, true, opt_in_origin, None).await?;
+    }
     audit::record(
         &ctx.db,
         &AuditActor::customer(&user, ip),

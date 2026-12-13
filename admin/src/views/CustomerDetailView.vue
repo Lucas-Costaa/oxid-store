@@ -200,6 +200,15 @@ onMounted(loadCustomer)
           <li><span class="muted">{{ t('customers.colEmail') }}</span><span class="mono">{{ customer.email }}</span></li>
           <li><span class="muted">{{ t('customers.colDocument') }}</span><span class="mono">{{ customer.document || '—' }}</span></li>
           <li><span class="muted">{{ t('customers.colPhone') }}</span><span class="mono">{{ customer.phone || '—' }}</span></li>
+          <li>
+            <span class="muted">{{ t('customers.marketingOptIn') }}</span>
+            <span>
+              {{ customer.marketing_opt_in.opted_in ? t('customers.optInYes') : t('customers.optInNo') }}
+              <span v-if="customer.marketing_opt_in.changed_at" class="muted">
+                · {{ t(`customers.optInOrigin.${customer.marketing_opt_in.origin}`) }} · {{ formatDateTime(customer.marketing_opt_in.changed_at) }}
+              </span>
+            </span>
+          </li>
           <li><span class="muted">{{ t('customers.colExternalId') }}</span><span class="mono">{{ customer.external_id || '—' }}</span></li>
           <li><span class="muted">ID</span><span class="mono" style="font-size: 12px">{{ customer.id }}</span></li>
           <li><span class="muted">{{ t('customers.colCreated') }}</span><span class="mono">{{ formatDateTime(customer.created_at) }}</span></li>

@@ -58,7 +58,7 @@ claude mcp add --transport http oxidstore http://localhost:5150/api/v1/mcp \
 - **Customers (`customers`):** `list_customers`, `get_customer`, `update_customer`, `toggle_customer` (block/unblock), `export_customer` (privacy data export)
   - Customers expose and accept `document` (normalized generic tax ID), `phone`, and `external_id` (admin only).
 - **Discounts (`discounts`):** `list_discounts`, `create_discount`, `update_discount`, `toggle_discount`, `delete_discount` (dates, first purchase and per-customer limit: see [Coupons](#coupons))
-- **Plugins (`plugins`):** `list_plugins`, `get_plugin`, `toggle_plugin`, `update_plugin_config`, `test_plugin`, `list_plugin_versions`
+- **Plugins (`plugins`):** `list_plugins`, `get_plugin`, `toggle_plugin`, `update_plugin_config`, `test_plugin`, `list_plugin_versions`, `list_plugin_outbound`
 - **Webhooks (`webhooks`):** `list_webhooks`, `get_webhook`, `create_webhook`, `update_webhook`, `delete_webhook`, `rotate_webhook_secret`, `send_webhook_test`, `list_webhook_deliveries`, `redeliver_webhook`
 - **After-sales (`after_sales`):** `get_order_after_sales`, `create_shipment`, `update_shipment`, `list_returns`, `create_return`, `update_return`, `create_refund`, `update_refund`
   - `create_refund` moves money (`amount_cents`, method `manual` or `gateway`). Ask your agent to confirm order, amount and method with you first, and give refund rights only to tokens you trust.

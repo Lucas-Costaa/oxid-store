@@ -349,7 +349,7 @@ async fn call(
         manager::plugins_base_path(ctx)
             .join(&plugin.model.slug)
             .join("plugin.wasm"),
-        plugin.manifest.permissions.clone(),
+        manager::egress(ctx, &plugin.model, &plugin.manifest, plugin.manifest.permissions.clone()).await?,
         function.to_string(),
         input,
         storage,

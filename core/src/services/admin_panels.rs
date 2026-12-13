@@ -170,11 +170,17 @@ async fn render(
         "context": { "customer_id": customer_id },
         "config": config,
     });
+    let egress = manager::egress(ctx, &plugin.model, &plugin.manifest, plugin.manifest.permissions.clone())
+        .await
+        .map_err(|err| {
+            tracing::warn!(plugin = %plugin.model.slug, error = %err, "panel hosts unreadable");
+            "This panel is unavailable right now.".to_string()
+        })?;
     let output = wasm_host::call_extism_json_with_host(
         manager::plugins_base_path(ctx)
             .join(&plugin.model.slug)
             .join("plugin.wasm"),
-        plugin.manifest.permissions.clone(),
+        egress,
         "admin_panel".to_string(),
         input,
         Some(access),
