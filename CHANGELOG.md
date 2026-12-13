@@ -6,6 +6,7 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ### Fixed
 
+- Bundled storefront: after signing out, or signing in with a second account, checkout answered "not found" because the browser kept the previous account's cart. The cart is now cleared on sign-out, and a cart of another account is copied to a new one.
 - Bundled storefront: the checkout sent only the recipient name as the shipping address, so orders for physical products were saved **without street and ZIP code**, and stores with a shipping plugin refused them (`shipping_address.zip is required`). Present since 0.0.4-alpha. Check the address of open orders and ask the customer for it.
 
 ### Added

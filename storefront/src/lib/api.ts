@@ -585,14 +585,33 @@ export async function refreshCustomer() {
 export async function saveCustomerAuth(res: AuthResponse) {
   localStorage.setItem(CUSTOMER_TOKEN_KEY, res.token)
   customer.value = res.user
+  await claimCart()
+}
+
+/**
+ * Ties the saved cart to the signed-in customer. A cart that belongs to another account (a shared
+ * browser, or a second account) cannot be ordered with this one: its items move to a new cart.
+ */
+async function claimCart() {
   const savedCartId = localStorage.getItem(CART_ID_KEY)
-  if (savedCartId) {
+  if (!savedCartId || !customer.value) return
+  try {
+    cart.value = await api<CartView>(`/api/v1/storefront/carts/${savedCartId}/attach`, {
+      method: 'POST',
+    })
+  } catch (err) {
+    if (!(err instanceof ApiError) || (err.status !== 401 && err.status !== 404)) return
+    let items: CartView['items'] = []
     try {
-      cart.value = await api<CartView>(`/api/v1/storefront/carts/${savedCartId}/attach`, {
-        method: 'POST',
-      })
+      items = (await api<CartView>(`/api/v1/storefront/carts/${savedCartId}`)).items
     } catch {
-      // ignora se o carrinho já pertencia a outro usuário
+      // the old cart is gone: there is nothing to copy
+    }
+    localStorage.removeItem(CART_ID_KEY)
+    cart.value = null
+    await ensureCart()
+    for (const item of items) {
+      await addToCart(item.variant_id, item.quantity).catch(() => {})
     }
   }
 }
@@ -600,6 +619,9 @@ export async function saveCustomerAuth(res: AuthResponse) {
 export function logoutCustomer() {
   localStorage.removeItem(CUSTOMER_TOKEN_KEY)
   customer.value = null
+  // The cart belongs to the account that just left: whoever comes next starts an empty one.
+  localStorage.removeItem(CART_ID_KEY)
+  cart.value = null
 }
 
 /* ---------- Conta do cliente ---------- */
@@ -693,6 +715,7 @@ export async function initStorefront() {
   await Promise.all([loadSettings(), loadCollections(), loadManufacturers(), refreshCustomer()])
   const savedCartId = localStorage.getItem(CART_ID_KEY)
   if (savedCartId) {
+    await claimCart().catch(() => {})
     await ensureCart().catch(() => {})
   }
 }
