@@ -4,6 +4,8 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+## 0.0.13-beta · 2026-12-13
+
 ### Added
 
 - Bundled storefront: product reviews. Stars and count on product cards and pages, the review list with a histogram, pagination and photos (opened in a viewer), the store's reply, and, for a customer who bought the product, a form with stars, title, text (10 to 2000 characters) and up to 3 photos checked in the browser (type and 5 MB). The customer sees the review as "waiting for approval" and can edit or delete it. The product page JSON-LD gets `aggregateRating` when there is an approved review. Nothing shows while reviews are off in the store.
