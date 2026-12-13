@@ -126,7 +126,8 @@ the core runs for them, and the store owner approves each one when installing or
 - [ ] Marketing opt-in on the customer account (signup, checkout and account page, with date and
   origin, off by default), used by `read_carts` instead of the cookie choice. Required before any
   plugin sends marketing messages by itself.
-- [ ] Read access to orders and products.
+- [x] Read access to orders and products: `read_orders` and `read_products`, paginated, without
+  personal data or cost, one approval per kind.
 - [x] Admin panels from plugins, first slot `customer.detail`: a plugin declares the slot and
   describes the panel as JSON blocks (`text`, `notice`, `stats`, `table`). The Admin draws it as a tab
   of the customer screen with fixed components, so a plugin never ships interface code.
@@ -348,6 +349,8 @@ server once. The plugin can offer both ways and the owner chooses.
 
 ## Later
 
+- [ ] Better media library: folders, tags, moving or deleting several files at once, filters by type
+  and date, and seeing where each file is used. Today it only searches by file name. Also through MCP.
 - [ ] Google Drive and other integration plugins.
 - [x] Google Merchant Center: built in, in Admin → Plugins, off until the owner turns it on.
 - [ ] Category tree with images.

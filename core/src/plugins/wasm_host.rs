@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf, time::Duration};
+use std::{collections::{BTreeMap, HashMap}, path::PathBuf, time::Duration};
 
 use async_trait::async_trait;
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -34,6 +34,8 @@ pub(crate) struct HostAccess {
     /// Cota do armazenamento próprio; `None` se o plugin não pediu `storage`.
     pub quota_bytes: Option<i64>,
     pub read_carts: bool,
+    pub read_orders: bool,
+    pub read_products: bool,
     /// Cliente da tela que o plugin está desenhando. Só com ele a função `read_customer_cart`
     /// existe, e ela só responde sobre este cliente: o plugin não escolhe outro id.
     pub scope_customer: Option<Uuid>,
@@ -47,6 +49,8 @@ struct StorageState {
     runtime: tokio::runtime::Handle,
     calls: u32,
     writes: u32,
+    /// Registros entregues por recurso (`carts`, `orders`, `products`), para a auditoria.
+    reads: BTreeMap<&'static str, u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -57,6 +61,25 @@ enum StorageOp {
     List,
     ReadCarts,
     ReadCustomerCart,
+    ReadOrders,
+    ReadProducts,
+}
+
+/// Entrada de uma leitura: um objeto JSON, ou vazio.
+fn read_request(input: &str, function: &str) -> Result<Value> {
+    if input.trim().is_empty() {
+        return Ok(json!({}));
+    }
+    serde_json::from_str::<Value>(input)
+        .ok()
+        .filter(Value::is_object)
+        .ok_or_else(|| Error::BadRequest(format!("{function} expects a JSON object")))
+}
+
+fn page_reply(key: &str, page: plugin_read::Page) -> Value {
+    let mut reply = json!({ "ok": true, "next_cursor": page.next_cursor, "has_more": page.has_more });
+    reply[key] = Value::Array(page.records);
+    reply
 }
 
 /// Só mensagens que o autor do plugin pode ver: erros de uso. O resto vira um texto genérico.
@@ -94,13 +117,7 @@ fn run_storage_op(state: &mut StorageState, op: StorageOp, input: &str) -> Value
                 Ok(json!({ "ok": true, "removed": removed }))
             }
             StorageOp::ReadCarts => {
-                let body: Value = if input.trim().is_empty() {
-                    json!({})
-                } else {
-                    serde_json::from_str(input).map_err(|_| {
-                        Error::BadRequest("read_carts expects a JSON object".into())
-                    })?
-                };
+                let body = read_request(input, "read_carts")?;
                 let carts = plugin_read::abandoned_carts(
                     &db,
                     body["idle_minutes"].as_i64(),
@@ -114,6 +131,19 @@ fn run_storage_op(state: &mut StorageState, op: StorageOp, input: &str) -> Value
                     .ok_or_else(|| Error::BadRequest("no customer in this context".into()))?;
                 let cart = plugin_read::customer_cart(&db, customer_id).await?;
                 Ok(json!({ "ok": true, "cart": cart }))
+            }
+            StorageOp::ReadOrders => {
+                let body = read_request(input, "read_orders")?;
+                let page =
+                    plugin_read::orders(&db, body["cursor"].as_str(), body["limit"].as_i64()).await?;
+                Ok(page_reply("orders", page))
+            }
+            StorageOp::ReadProducts => {
+                let body = read_request(input, "read_products")?;
+                let page =
+                    plugin_read::products(&db, body["cursor"].as_str(), body["limit"].as_i64())
+                        .await?;
+                Ok(page_reply("products", page))
             }
             StorageOp::List => {
                 let items = plugin_data::list(&db, plugin_id, input).await?;
@@ -129,6 +159,18 @@ fn run_storage_op(state: &mut StorageState, op: StorageOp, input: &str) -> Value
         Ok(reply) => {
             if matches!(op, StorageOp::Set | StorageOp::Delete) && reply["ok"] == true {
                 state.writes += 1;
+            }
+            let read = match op {
+                StorageOp::ReadCarts => reply["carts"].as_array().map(|a| ("carts", a.len())),
+                StorageOp::ReadCustomerCart => reply["cart"].is_object().then_some(("carts", 1)),
+                StorageOp::ReadOrders => reply["orders"].as_array().map(|a| ("orders", a.len())),
+                StorageOp::ReadProducts => {
+                    reply["products"].as_array().map(|a| ("products", a.len()))
+                }
+                _ => None,
+            };
+            if let Some((resource, count)) = read.filter(|(_, count)| *count > 0) {
+                *state.reads.entry(resource).or_default() += count as u64;
             }
             reply
         }
@@ -161,6 +203,12 @@ fn host_functions(data: &UserData<StorageState>) -> Vec<Function> {
             if access.scope_customer.is_some() {
                 ops.push(("read_customer_cart", StorageOp::ReadCustomerCart));
             }
+        }
+        if access.read_orders {
+            ops.push(("read_orders", StorageOp::ReadOrders));
+        }
+        if access.read_products {
+            ops.push(("read_products", StorageOp::ReadProducts));
         }
     }
     ops
@@ -221,6 +269,7 @@ pub(crate) async fn call_extism_json_with_host(
             runtime: runtime.clone(),
             calls: 0,
             writes: 0,
+            reads: BTreeMap::new(),
         })
     });
     let mut functions = storage_data.as_ref().map(host_functions).unwrap_or_default();
@@ -264,7 +313,23 @@ pub(crate) async fn call_extism_json_with_host(
     // Uma linha de auditoria por execução, não uma por gravação: um plugin que grava mil chaves
     // não enche o log, e ainda dá para ver quem mexeu e quantas vezes.
     if let (Some(access), Some(data)) = (storage, counted) {
-        let writes = data.get().ok().and_then(|s| s.lock().ok().map(|s| s.writes)).unwrap_or(0);
+        let (writes, reads) = data
+            .get()
+            .ok()
+            .and_then(|s| s.lock().ok().map(|s| (s.writes, s.reads.clone())))
+            .unwrap_or_default();
+        // Mesma regra para leituras: uma linha por execução, com quantos registros de cada tipo.
+        if !reads.is_empty() {
+            let _ = audit::record(
+                &access.db,
+                &AuditActor::plugin(&access.slug),
+                "plugin_data.read",
+                "plugin",
+                access.plugin_id.to_string(),
+                json!(reads),
+            )
+            .await;
+        }
         if writes > 0 {
             let _ = audit::record(
                 &access.db,

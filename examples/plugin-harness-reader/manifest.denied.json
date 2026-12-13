@@ -1,0 +1,20 @@
+{
+  "slug": "harness-reader-denied",
+  "name": "Harness Reader",
+  "version": "1.0.0",
+  "author": "OxidStore",
+  "type": "integration",
+  "category": "other",
+  "description": "Reads orders and products for the development harness. Never install it in a real store.",
+  "min_oxidstore_version": "0.0.3-alpha",
+  "permissions": [],
+  "config_schema": [],
+  "integration": {
+    "webhooks": true
+  },
+  "capabilities": {
+    "read": [
+      "products"
+    ]
+  }
+}

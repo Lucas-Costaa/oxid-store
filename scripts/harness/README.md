@@ -16,7 +16,7 @@ Postgres container and drops it on `down.sh`.
 ## Commands
 
 ```bash
-scripts/harness/plugins/build.sh        # three fake packages -> scripts/harness/.build/*.oxid (Docker, optional)
+scripts/harness/plugins/build.sh        # fake plugin packages -> scripts/harness/.build/*.oxid (Docker, optional)
 scripts/harness/up.sh                   # build the core, new database, free port, wait for /_health
 scripts/harness/seed.sh                 # sample data through the API
 scripts/harness/scenarios/run-all.sh    # all scenarios (or run one file)
@@ -72,6 +72,8 @@ with the toolchain of `docs/PLUGINS_GUIDE.md` (Rust, `extism-pdk`, `rust:1.85-sl
   `amount_cents`, and `installments_received`, false when the core sent no `installments`), so a
   scenario can check what the plugin really received. Install one or the other, not both.
 - `harness-outbound` (`examples/plugin-harness-outbound/`): an `integration` plugin with `read` that calls the URL sent to its webhook; packaged also as `-v2`, `-v3` and `-wildcard`.
+- `harness-reader`: an `integration` plugin that answers its webhook with the reply of `read_orders`
+  or `read_products` (`examples/plugin-harness-reader/`, three manifests). For the throwaway store only.
 - `harness-shipping`: setting `mode`: `ok` (two fixed rates), `fallback` (one fixed fallback rate),
   `fail` (the plugin errors, to test the checkout when shipping breaks).
 
@@ -92,6 +94,7 @@ Each prints `PASS:`/`FAIL:`/`SKIP:` lines and exits non-zero on a failure. They 
 | `social-login.sh` | Sign in with Google against a fake provider: no button when not configured, the flag when on, new customer, same customer again, link by verified e-mail, refusal of an unverified e-mail, a wrong nonce, a blocked customer, a bad or reused state, a reused login code, a `return_to` off the allowlist, and the client secret never in an API response or the log. The flow part needs `HARNESS_ENV=development` (the core ignores the fake provider in production mode); in production mode only the first part runs. |
 | `plugin-outbound.sh` | A plugin that reads store data reaches only the approved hosts; a host added by an update waits for approval; blocked and sent requests are logged without path or body; a failing `self_test` keeps the running version; a host pattern is refused. |
 | `uploads.sh` | Upload size limits: files of 3 MB are accepted (theme, library and product images, plugin package) and files over the limit of each route get 413 with the maximum size. |
+| `plugin-read.sh` | Plugin reads: a module that imports a function it did not ask for is refused; the approval lists one grant per kind; paginated `read_orders` and `read_products` without personal data or cost; bad input; one audit entry per run; a new kind turns the plugin off until approved. |
 | `shipping-plugin.sh` | Fixed rates at checkout; a failing shipping plugin must leave the checkout usable. |
 
 A scenario that needs a feature this checkout lacks, or a plugin package that was not built, skips with the reason.

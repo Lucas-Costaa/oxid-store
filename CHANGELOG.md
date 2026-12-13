@@ -8,6 +8,8 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 - Plugin outbound requests are logged by destination and size (never paths, headers or bodies), on the plugin's page, in `GET /api/v1/admin/plugins/{slug}/outbound` and in the MCP tool `list_plugin_outbound`. Kept for 90 days. Migration `m20250220_000390`.
 - A plugin may export `self_test`: the core calls it in a new version before it replaces the running one, and keeps the old one when it fails.
+- Plugins of type `integration` can read orders and products: `"read": ["orders", "products"]` in `capabilities`, with the host functions `read_orders` and `read_products`. Pages of up to 100 records with a cursor. Orders carry no name, e-mail, address, document or payment data, and products carry no cost. The approval screen lists each kind in plain words, and an update that adds one needs a new approval.
+- Each plugin run that reads store data, carts included, now writes one Audit Log entry (`plugin_data.read`) with the number of records.
 
 ### Changed
 

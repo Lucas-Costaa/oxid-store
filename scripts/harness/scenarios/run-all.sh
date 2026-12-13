@@ -3,7 +3,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 failed=0
-for name in no-plugin coupon-scope customer-isolation draft-preview payment-plugin shipping-plugin installments coupon-first-order social-login reviews guest-orders uploads plugin-outbound; do
+for name in no-plugin coupon-scope customer-isolation draft-preview payment-plugin shipping-plugin installments coupon-first-order social-login reviews guest-orders uploads plugin-read plugin-outbound; do
   echo "=== $name"
   if ! bash "$HERE/$name.sh"; then failed=$((failed + 1)); echo "=== $name FAILED"; fi
 done
