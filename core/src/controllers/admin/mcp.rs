@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::{
+    controllers::upload,
     models::users,
     plugins::{manager as plugin_manager, versions as plugin_versions},
     services::{
@@ -1863,8 +1864,6 @@ pub(crate) async fn execute_tool(
 
 /// JSON-RPC body limit: a 5 MB image grows by a third as base64.
 pub(crate) const MCP_BODY_LIMIT: usize = 8 * 1024 * 1024;
-/// Multipart body limit: the largest image plus the form fields.
-pub(crate) const MCP_UPLOAD_LIMIT: usize = media_import::MAX_IMAGE_BYTES + 64 * 1024;
 
 fn bearer_token(headers: &HeaderMap) -> Result<&str> {
     headers
@@ -1889,9 +1888,7 @@ pub(crate) async fn mcp_upload_media(
         ));
     }
 
-    let invalid = |e: axum::extract::multipart::MultipartError| {
-        Error::BadRequest(format!("invalid multipart payload: {e}"))
-    };
+    let invalid = upload::read_error(media_import::MAX_IMAGE_BYTES);
     let mut file: Option<(Option<String>, Vec<u8>)> = None;
     let mut fields = serde_json::Map::new();
 
@@ -1902,7 +1899,8 @@ pub(crate) async fn mcp_upload_media(
         match name.as_str() {
             "file" => {
                 let file_name = field.file_name().map(ToString::to_string);
-                file = Some((file_name, field.bytes().await.map_err(invalid)?.to_vec()));
+                let data = upload::file_bytes(field, media_import::MAX_IMAGE_BYTES).await?;
+                file = Some((file_name, data.to_vec()));
             }
             "alt_text" | "product_id" | "variant_id" => {
                 let text = field.text().await.map_err(invalid)?;

@@ -3,13 +3,17 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::services::{
-    auth::AuthAdmin,
-    license_keys,
-    product_files,
-    catalog::{
-        self, CreateProductInput, CreateVariantInput, ListProductsFilter, UpdateProductInput,
-        UpdateVariantInput,
+use crate::{
+    controllers::upload,
+    services::{
+        auth::AuthAdmin,
+        license_keys,
+        media_import::MAX_IMAGE_BYTES,
+        product_files,
+        catalog::{
+            self, CreateProductInput, CreateVariantInput, ListProductsFilter, UpdateProductInput,
+            UpdateVariantInput,
+        },
     },
 };
 
@@ -113,10 +117,11 @@ pub(crate) async fn upload_file(
     Path(id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<Response> {
+    let max_bytes = product_files::max_bytes() as usize;
     while let Some(mut field) = multipart
         .next_field()
         .await
-        .map_err(|e| Error::BadRequest(format!("invalid multipart payload: {e}")))?
+        .map_err(upload::read_error(max_bytes))?
     {
         if field.name() != Some("file") {
             continue;
@@ -127,7 +132,7 @@ pub(crate) async fn upload_file(
         while let Some(chunk) = field
             .chunk()
             .await
-            .map_err(|e| Error::BadRequest(format!("failed to read the file: {e}")))?
+            .map_err(upload::read_error(max_bytes))?
         {
             upload.write(&chunk).await?;
         }
@@ -184,7 +189,7 @@ pub(crate) async fn upload_image(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| Error::BadRequest(format!("invalid multipart payload: {e}")))?
+        .map_err(upload::read_error(MAX_IMAGE_BYTES))?
     {
         match field.name() {
             Some("position") => {
@@ -196,10 +201,7 @@ pub(crate) async fn upload_image(
             }
             Some("file") => {
                 file_name = field.file_name().map(ToString::to_string);
-                let data = field
-                    .bytes()
-                    .await
-                    .map_err(|e| Error::BadRequest(format!("failed to read file bytes: {e}")))?;
+                let data = upload::file_bytes(field, MAX_IMAGE_BYTES).await?;
                 file_bytes = Some(data.to_vec());
             }
             _ => {}

@@ -3,6 +3,7 @@ use loco_rs::prelude::*;
 use serde_json::Value;
 
 use crate::{
+    controllers::upload,
     plugins::{
         manager::{self, TogglePluginInput},
         versions,
@@ -15,17 +16,17 @@ pub(crate) async fn list(_admin: AuthAdmin, State(ctx): State<AppContext>) -> Re
     format::json(plugins)
 }
 
+/// Largest plugin package accepted by the upload routes.
+pub(crate) const MAX_PACKAGE_BYTES: usize = 50 * 1024 * 1024;
+
 async fn package_from_multipart(mut multipart: Multipart) -> Result<Vec<u8>> {
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| Error::BadRequest(format!("invalid multipart payload: {e}")))?
+        .map_err(upload::read_error(MAX_PACKAGE_BYTES))?
     {
         if field.name() == Some("file") {
-            let data = field
-                .bytes()
-                .await
-                .map_err(|e| Error::BadRequest(format!("failed to read plugin package: {e}")))?;
+            let data = upload::file_bytes(field, MAX_PACKAGE_BYTES).await?;
             return Ok(data.to_vec());
         }
     }

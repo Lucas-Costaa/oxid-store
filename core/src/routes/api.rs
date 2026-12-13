@@ -3,7 +3,8 @@
 use axum::{extract::DefaultBodyLimit, middleware::from_fn};
 use loco_rs::{controller::AppRoutes, prelude::*};
 
-use crate::services::rate_limit;
+use crate::controllers::upload;
+use crate::services::{media_import, rate_limit};
 
 pub fn register(routes: AppRoutes) -> AppRoutes {
     routes
@@ -296,14 +297,17 @@ fn admin_products() -> Routes {
         .add("/{id}/files", get(handlers::list_files))
         .add(
             "/{id}/files",
-            post(handlers::upload_file).layer(DefaultBodyLimit::max(
-                crate::services::product_files::max_bytes() as usize + 1024 * 1024,
+            post(handlers::upload_file).layer(upload::body_limit(
+                crate::services::product_files::max_bytes() as usize,
             )),
         )
         .add("/{id}/files/{file_id}", delete(handlers::delete_file))
         .add("/{id}/license-keys", get(handlers::license_keys_summary))
         .add("/{id}/license-keys", post(handlers::add_license_keys))
-        .add("/{id}/images", post(handlers::upload_image))
+        .add(
+            "/{id}/images",
+            post(handlers::upload_image).layer(upload::body_limit(media_import::MAX_IMAGE_BYTES)),
+        )
         .add("/{id}/images/attach", post(handlers::attach_image))
         .add("/{id}/images/reorder", put(handlers::reorder_images))
         .add("/{id}/images/{image_id}", delete(handlers::delete_image))
@@ -376,7 +380,10 @@ fn admin_media() -> Routes {
     Routes::new()
         .prefix("/api/v1/admin/media")
         .add("/", get(handlers::list))
-        .add("/upload", post(handlers::upload))
+        .add(
+            "/upload",
+            post(handlers::upload).layer(upload::body_limit(media_import::MAX_IMAGE_BYTES)),
+        )
         .add("/{id}", delete(handlers::remove))
 }
 
@@ -426,8 +433,14 @@ fn admin_plugins() -> Routes {
     Routes::new()
         .prefix("/api/v1/admin/plugins")
         .add("/", get(handlers::list))
-        .add("/inspect", post(handlers::inspect))
-        .add("/upload", post(handlers::upload))
+        .add(
+            "/inspect",
+            post(handlers::inspect).layer(upload::body_limit(handlers::MAX_PACKAGE_BYTES)),
+        )
+        .add(
+            "/upload",
+            post(handlers::upload).layer(upload::body_limit(handlers::MAX_PACKAGE_BYTES)),
+        )
         .add("/{slug}/toggle", patch(handlers::toggle))
         .add("/{slug}/config", put(handlers::update_config))
         .add("/{slug}", get(handlers::detail))
@@ -457,7 +470,7 @@ fn mcp() -> Routes {
         .add(
             "/api/v1/mcp/media",
             post(handlers::mcp_upload_media)
-                .layer(DefaultBodyLimit::max(handlers::MCP_UPLOAD_LIMIT)),
+                .layer(upload::body_limit(media_import::MAX_IMAGE_BYTES)),
         )
         .add("/api/v1/admin/ai/tokens", get(handlers::list_tokens))
         .add("/api/v1/admin/ai/tokens", post(handlers::create_token))
@@ -473,7 +486,10 @@ fn admin_storefront_theme() -> Routes {
     Routes::new()
         .prefix("/api/v1/admin/storefront")
         .add("/theme", get(handlers::get_theme))
-        .add("/theme/upload", post(handlers::upload_theme))
+        .add(
+            "/theme/upload",
+            post(handlers::upload_theme).layer(upload::body_limit(handlers::MAX_ZIP_BYTES)),
+        )
         .add("/theme", delete(handlers::reset_theme))
         .add("/theme/versions", get(handlers::list_versions))
         .add(
@@ -560,8 +576,6 @@ fn admin_social_login() -> Routes {
 fn storefront_reviews() -> Routes {
     use crate::controllers::storefront::reviews as handlers;
 
-    // Photos are capped at 5 MB; the extra room is for the multipart envelope.
-    let upload_limit = crate::services::reviews::MAX_IMAGE_BYTES + 256 * 1024;
     Routes::new()
         .prefix("/api/v1/storefront")
         .add("/products/{slug}/reviews", get(handlers::list))
@@ -584,7 +598,7 @@ fn storefront_reviews() -> Routes {
         .add(
             "/reviews/{id}/images",
             post(handlers::upload_image)
-                .layer(DefaultBodyLimit::max(upload_limit))
+                .layer(upload::body_limit(crate::services::reviews::MAX_IMAGE_BYTES))
                 .layer(from_fn(rate_limit::review_image)),
         )
         .add("/reviews/{id}/images/{image_id}", delete(handlers::remove_image))

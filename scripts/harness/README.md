@@ -89,6 +89,7 @@ Each prints `PASS:`/`FAIL:`/`SKIP:` lines and exits non-zero on a failure. They 
 | `payment-plugin.sh` | Installs the fake payment plugin through the Admin API, places an order, pays it, checks a decline. |
 | `installments.sh` | Card installments: no rules; rules without a plugin; rules with a plugin without the flag; rules with the flag (options, rounding, minimum installment, minimum order, a number outside the options, order totals, what the plugin received, Pix/boleto ignore it); scoped coupon + shipping + fee. It changes the installment settings and puts them back. |
 | `social-login.sh` | Sign in with Google against a fake provider: no button when not configured, the flag when on, new customer, same customer again, link by verified e-mail, refusal of an unverified e-mail, a wrong nonce, a blocked customer, a bad or reused state, a reused login code, a `return_to` off the allowlist, and the client secret never in an API response or the log. The flow part needs `HARNESS_ENV=development` (the core ignores the fake provider in production mode); in production mode only the first part runs. |
+| `uploads.sh` | Upload size limits: files of 3 MB are accepted (theme, library and product images, plugin package) and files over the limit of each route get 413 with the maximum size. |
 | `shipping-plugin.sh` | Fixed rates at checkout; a failing shipping plugin must leave the checkout usable. |
 
 A scenario that needs a feature this checkout lacks, or a plugin package that was not built, skips with the reason.

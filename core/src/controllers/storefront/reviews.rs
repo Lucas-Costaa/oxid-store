@@ -2,9 +2,12 @@ use axum::extract::{Multipart, Path, Query};
 use loco_rs::prelude::*;
 use uuid::Uuid;
 
-use crate::services::{
-    auth::AuthUser,
-    reviews::{self, CreateReviewInput, PublicReviewsQuery, UpdateReviewInput},
+use crate::{
+    controllers::upload,
+    services::{
+        auth::AuthUser,
+        reviews::{self, CreateReviewInput, PublicReviewsQuery, UpdateReviewInput, MAX_IMAGE_BYTES},
+    },
 };
 
 pub(crate) async fn list(
@@ -60,13 +63,10 @@ pub(crate) async fn upload_image(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| Error::BadRequest(format!("invalid multipart payload: {e}")))?
+        .map_err(upload::read_error(MAX_IMAGE_BYTES))?
     {
         if field.name() == Some("file") {
-            let data = field
-                .bytes()
-                .await
-                .map_err(|e| Error::BadRequest(format!("failed to read file bytes: {e}")))?;
+            let data = upload::file_bytes(field, MAX_IMAGE_BYTES).await?;
             bytes = Some(data.to_vec());
         }
     }
