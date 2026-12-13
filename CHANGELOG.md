@@ -2,7 +2,7 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.0.16-beta · 2026-12-13
 
 ### Added
 
