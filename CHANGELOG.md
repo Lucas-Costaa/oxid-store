@@ -4,6 +4,10 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Added
+
+- Bundled storefront: the checkout shows "Calculando o frete..." while the quote is on the way, and ignores a late answer for a ZIP code the customer already changed.
+
 ### Changed
 
 - Bundled storefront: back to the classic light look (Plus Jakarta Sans, stone palette), keeping the features added in 0.0.13-beta. The dark Oriental Brutalismo look is now a separate theme you can upload or fork: [oxid-store-storefront-template](https://github.com/oxid-store/oxid-store-storefront-template).

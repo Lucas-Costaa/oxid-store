@@ -67,6 +67,7 @@ const allDigital = computed(
 const simulating = ref(false)
 const cartReady = ref(false)
 const lookingUpZip = ref(false)
+const quotingShipping = ref(false)
 const zipFound = ref(false)
 const error = ref('')
 const shippingNotice = ref('')
@@ -173,10 +174,15 @@ watch(
   async (zip) => {
     zipFound.value = false
     if (zip.length !== 8) {
+      quotingShipping.value = false
       shippingRates.value = []
       selectedShippingCode.value = ''
       return
     }
+    // Cotação do CEP anterior não vale mais: some enquanto a nova não chega.
+    quotingShipping.value = !allDigital.value
+    shippingRates.value = []
+    selectedShippingCode.value = ''
     // Endereço salvo já vem completo: a consulta de CEP não deve sobrescrevê-lo.
     lookingUpZip.value = !selectedAddressId.value
     try {
@@ -205,6 +211,8 @@ watch(
             weight_grams: i.weight_grams,
           })),
         )
+        // O CEP mudou enquanto a cotação estava a caminho: a resposta é descartada.
+        if (address.zip.replace(/\D/g, '') !== zip) return
         const allRates = quotes.flatMap((q) =>
           q.rates.map((r) => ({ ...r, plugin_slug: q.plugin_slug })),
         )
@@ -214,10 +222,13 @@ watch(
         }
         selectedShippingCode.value = allRates[0]?.service_code ?? ''
       } catch {
+        if (address.zip.replace(/\D/g, '') !== zip) return
         shippingRates.value = []
         selectedShippingCode.value = ''
+        shippingNotice.value = 'Não foi possível calcular o frete. Confira o CEP e tente de novo.'
       }
     }
+    if (address.zip.replace(/\D/g, '') === zip) quotingShipping.value = false
   },
 )
 
@@ -636,6 +647,11 @@ async function copyPix() {
           </label>
         </div>
 
+        <div v-if="quotingShipping" role="status" class="flex items-center gap-3 pt-5 border-t border-stone-100 text-sm text-stone-600">
+          <span class="h-4 w-4 animate-spin motion-reduce:animate-none rounded-full border-2 border-stone-300 border-t-stone-900" aria-hidden="true" />
+          Calculando o frete...
+        </div>
+
         <!-- Opções de Frete (quando plugin de frete responder) -->
         <div v-if="shippingRates.length > 0" class="space-y-3 pt-5 border-t border-stone-100">
           <h2 class="text-sm font-mono uppercase tracking-wider text-stone-400">
@@ -741,7 +757,7 @@ async function copyPix() {
 
         <button
           type="submit"
-          :disabled="submitting || !cart || cart.items.length === 0 || (showCardForm && !card)"
+          :disabled="submitting || quotingShipping || !cart || cart.items.length === 0 || (showCardForm && !card)"
           class="w-full rounded-xl bg-red-700 hover:brightness-110 disabled:opacity-40 text-on-primary font-semibold py-3.5 text-sm cursor-pointer transition-colors"
         >
           {{ submitting ? 'Reservando estoque e gerando pedido...' : `Finalizar Pedido · ${formatCents(grandTotal)}` }}
@@ -813,7 +829,7 @@ async function copyPix() {
             <div class="flex justify-between text-stone-600">
               <span>Frete</span>
               <span class="font-mono tabular-nums">
-                {{ selectedShippingCode ? (selectedShippingCents > 0 ? formatCents(selectedShippingCents) : 'Grátis') : allDigital ? 'Não se aplica' : 'Informe o CEP' }}
+                {{ quotingShipping ? 'Calculando...' : selectedShippingCode ? (selectedShippingCents > 0 ? formatCents(selectedShippingCents) : 'Grátis') : allDigital ? 'Não se aplica' : 'Informe o CEP' }}
               </span>
             </div>
             <div v-if="chosenInstallment && chosenInstallment.fee_cents > 0" class="flex justify-between text-stone-600">
