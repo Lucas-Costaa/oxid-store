@@ -67,6 +67,7 @@ const allDigital = computed(
 const simulating = ref(false)
 const cartReady = ref(false)
 const lookingUpZip = ref(false)
+const quotingShipping = ref(false)
 const zipFound = ref(false)
 const error = ref('')
 const shippingNotice = ref('')
@@ -173,10 +174,15 @@ watch(
   async (zip) => {
     zipFound.value = false
     if (zip.length !== 8) {
+      quotingShipping.value = false
       shippingRates.value = []
       selectedShippingCode.value = ''
       return
     }
+    // Cotação do CEP anterior não vale mais: some enquanto a nova não chega.
+    quotingShipping.value = !allDigital.value
+    shippingRates.value = []
+    selectedShippingCode.value = ''
     // Endereço salvo já vem completo: a consulta de CEP não deve sobrescrevê-lo.
     lookingUpZip.value = !selectedAddressId.value
     try {
@@ -205,6 +211,8 @@ watch(
             weight_grams: i.weight_grams,
           })),
         )
+        // O CEP mudou enquanto a cotação estava a caminho: a resposta é descartada.
+        if (address.zip.replace(/\D/g, '') !== zip) return
         const allRates = quotes.flatMap((q) =>
           q.rates.map((r) => ({ ...r, plugin_slug: q.plugin_slug })),
         )
@@ -214,10 +222,13 @@ watch(
         }
         selectedShippingCode.value = allRates[0]?.service_code ?? ''
       } catch {
+        if (address.zip.replace(/\D/g, '') !== zip) return
         shippingRates.value = []
         selectedShippingCode.value = ''
+        shippingNotice.value = 'Não foi possível calcular o frete. Confira o CEP e tente de novo.'
       }
     }
+    if (address.zip.replace(/\D/g, '') === zip) quotingShipping.value = false
   },
 )
 
@@ -297,7 +308,7 @@ async function submitCheckout() {
         customer_email: address.email || null,
         shipping_service_code: selectedShippingCode.value || undefined,
         shipping_plugin_slug: selectedShippingRate.value?.plugin_slug || undefined,
-        shipping_address: allDigital
+        shipping_address: allDigital.value
           ? { recipient_name: address.recipient_name }
           : {
           recipient_name: address.recipient_name,
@@ -471,6 +482,10 @@ async function copyPix() {
         Pagamento confirmado! O estoque foi baixado e o pedido já aparece como <strong>Pago</strong> no Painel Admin.
       </div>
 
+      <p v-if="!customer" class="text-sm text-stone-600 pt-2">
+        Para acompanhar o pedido, crie sua senha com o e-mail da compra.
+      </p>
+
       <div class="flex flex-wrap gap-3 pt-2">
         <router-link
           to="/"
@@ -479,10 +494,10 @@ async function copyPix() {
           Continuar comprando
         </router-link>
         <router-link
-          to="/account"
+          :to="customer ? '/account' : '/account/forgot-password'"
           class="rounded-xl bg-red-700 hover:brightness-110 text-on-primary px-5 py-2.5 text-sm font-semibold transition-colors"
         >
-          Ver meus pedidos
+          {{ customer ? 'Ver meus pedidos' : 'Criar senha e acompanhar' }}
         </router-link>
       </div>
     </section>
@@ -636,6 +651,11 @@ async function copyPix() {
           </label>
         </div>
 
+        <div v-if="quotingShipping" role="status" class="flex items-center gap-3 pt-5 border-t border-stone-100 text-sm text-stone-600">
+          <span class="h-4 w-4 animate-spin motion-reduce:animate-none rounded-full border-2 border-stone-300 border-t-stone-900" aria-hidden="true" />
+          Calculando o frete...
+        </div>
+
         <!-- Opções de Frete (quando plugin de frete responder) -->
         <div v-if="shippingRates.length > 0" class="space-y-3 pt-5 border-t border-stone-100">
           <h2 class="text-sm font-mono uppercase tracking-wider text-stone-400">
@@ -741,7 +761,7 @@ async function copyPix() {
 
         <button
           type="submit"
-          :disabled="submitting || !cart || cart.items.length === 0 || (showCardForm && !card)"
+          :disabled="submitting || quotingShipping || !cart || cart.items.length === 0 || (showCardForm && !card)"
           class="w-full rounded-xl bg-red-700 hover:brightness-110 disabled:opacity-40 text-on-primary font-semibold py-3.5 text-sm cursor-pointer transition-colors"
         >
           {{ submitting ? 'Reservando estoque e gerando pedido...' : `Finalizar Pedido · ${formatCents(grandTotal)}` }}
@@ -813,7 +833,7 @@ async function copyPix() {
             <div class="flex justify-between text-stone-600">
               <span>Frete</span>
               <span class="font-mono tabular-nums">
-                {{ selectedShippingCode ? (selectedShippingCents > 0 ? formatCents(selectedShippingCents) : 'Grátis') : allDigital ? 'Não se aplica' : 'Informe o CEP' }}
+                {{ quotingShipping ? 'Calculando...' : selectedShippingCode ? (selectedShippingCents > 0 ? formatCents(selectedShippingCents) : 'Grátis') : allDigital ? 'Não se aplica' : 'Informe o CEP' }}
               </span>
             </div>
             <div v-if="chosenInstallment && chosenInstallment.fee_cents > 0" class="flex justify-between text-stone-600">

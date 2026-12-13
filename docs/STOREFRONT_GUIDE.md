@@ -4,6 +4,8 @@ This guide documents every rule, endpoint contract, and best practice for buildi
 
 ---
 
+> **Ready-made theme:** [oxid-store-storefront-template](https://github.com/oxid-store/oxid-store-storefront-template) is a complete dark theme (Oriental Brutalismo). Upload the `.zip` from its releases in **Admin → Storefront**, or fork it as a starting point.
+
 ## 1. Golden Rules (Mandatory)
 
 1. **Monetary values are always integer cents (`i64`):** Every `*_cents` field (`price_cents`, `compare_at_price_cents`, `subtotal_cents`, `shipping_cents`, `discount_cents`, `total_cents`) is an integer in cents. Never send floats to the API.
@@ -151,6 +153,7 @@ signs in with the e-mail code or Google, or sets a new password with "forgot pas
   - `card` *(only when the method has `card_form: true` and `payment_method` is `credit_card`; required then, refused otherwise)*: `{ "holder_name", "number", "expiry_month", "expiry_year", "cvv" }`. The core checks it, hands it to the plugin to create the charge and drops it: it is never stored or logged. Send it only over HTTPS and never keep it in the browser. If the card is refused the order is still created, awaiting payment, and `payment_payload.notice` says why: let the customer try another card with `POST /orders/{id}/pay`.
   - All prices, discounts, and shipping rates are computed on the server. Any client-sent `discount_cents` or `shipping_cents` is ignored: discounts come exclusively from server-evaluated coupons (`coupon_code` or the coupon attached to the cart), and shipping is recalculated via active shipping plugins using `store_settings.shipping_origin_zip`, the destination ZIP, and cart item weights (`shipping_service_code` is required when shipping plugins are active, optional/0 when none are active, and unknown codes return `400`). Optionally pass `shipping_plugin_slug` to disambiguate identical service codes across multiple plugins.
   - Runs an ACID transaction locking SKUs and coupons with `SELECT ... FOR UPDATE`, reserves stock for 30 minutes, and returns `payment_payload`.
+- **Guest orders:** an order placed without signing in moves to the customer account once the e-mail is proven (`POST /api/v1/storefront/auth/password/forgot` creates the account for a guest buyer; sign-in code and Google also count). Registering with a password alone does not move orders.
 - `GET /api/v1/storefront/orders` and `GET /api/v1/storefront/orders/{id}` *(Requires Customer JWT)*
   - Returns the customer's own order(s), including `license_keys` (`[{ id, product_id, product_title, order_item_id, key, assigned_at, revoked }]`) for paid digital items that issue license keys. Keys are revoked when the order is canceled or refunded in full.
 - `POST /api/v1/storefront/orders/{id}/pay` *(Customer JWT)*

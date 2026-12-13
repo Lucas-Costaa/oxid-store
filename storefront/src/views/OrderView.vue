@@ -146,7 +146,10 @@ onBeforeUnmount(() => clearInterval(timer))
     <router-link to="/account" class="text-xs font-mono uppercase text-stone-500 hover:text-stone-900">← Meus pedidos</router-link>
 
     <p v-if="!customer" class="text-sm text-stone-600">
-      <router-link to="/account" class="font-semibold underline">Entre na sua conta</router-link> para ver o pedido.
+      <router-link :to="{ path: '/account', query: { next: route.path } }" class="font-semibold underline">Entre na sua conta</router-link> para ver o pedido.
+      Comprou sem criar conta?
+      <router-link to="/account/forgot-password" class="font-semibold underline">Crie sua senha</router-link>
+      com o e-mail da compra.
     </p>
     <p v-else-if="error" class="text-sm text-red-400">{{ error }}</p>
     <p v-else-if="!order" class="text-sm text-stone-500">Carregando pedido...</p>

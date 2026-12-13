@@ -201,11 +201,11 @@ pub const TEMPLATES: &[Template] = &[
     Template {
         key: "password_reset",
         vars: &["link"],
-        subject: ["Redefinição de senha", "Restablecer la contraseña", "Password reset"],
+        subject: ["Sua senha de acesso", "Su contraseña de acceso", "Your password"],
         body: [
-            "Para criar uma nova senha, abra o link abaixo. Ele vale por 1 hora.\n{link}\nSe você não pediu isso, ignore esta mensagem.",
-            "Para crear una nueva contraseña, abra el siguiente enlace. Vale por 1 hora.\n{link}\nSi no lo pidió, ignore este mensaje.",
-            "To choose a new password, open the link below. It is valid for 1 hour.\n{link}\nIf you did not ask for it, ignore this message.",
+            "Para criar a sua senha, abra o link abaixo. Ele vale por 1 hora.\n{link}\nSe você não pediu isso, ignore esta mensagem.",
+            "Para crear su contraseña, abra el siguiente enlace. Vale por 1 hora.\n{link}\nSi no lo pidió, ignore este mensaje.",
+            "To choose your password, open the link below. It is valid for 1 hour.\n{link}\nIf you did not ask for it, ignore this message.",
         ],
     },
     Template {

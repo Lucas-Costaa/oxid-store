@@ -46,6 +46,8 @@ pub(crate) async fn list_my_orders(
     State(ctx): State<AppContext>,
     Query(filter): Query<ListOrdersFilter>,
 ) -> Result<Response> {
+    // Bought without signing in after the e-mail was proven: it shows up here.
+    crate::services::social_login::link_guest_orders(&ctx.db, auth.user.id).await?;
     let orders = checkout::list_orders(&ctx, Some(auth.user.id), filter).await?;
     format::json(PaginatedStorefrontOrders::from(orders))
 }
@@ -55,6 +57,7 @@ pub(crate) async fn get_my_order(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
 ) -> Result<Response> {
+    crate::services::social_login::link_guest_orders(&ctx.db, auth.user.id).await?;
     let order = checkout::get_order_by_id(&ctx, id).await?;
     if order.customer_id != Some(auth.user.id) && !auth.user.is_admin_panel_user() {
         return Err(Error::Unauthorized("cannot access this order".to_string()));
