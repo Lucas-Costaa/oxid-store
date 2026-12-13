@@ -154,13 +154,15 @@ async fn render(
         "This panel is unavailable right now.".to_string()
     })?;
     let quota_bytes = plugin.manifest.storage_quota_bytes();
-    let read_carts = plugin.manifest.read_resources().contains(&"carts");
+    let read = plugin.manifest.read_resources();
     let access = wasm_host::HostAccess {
         db: ctx.db.clone(),
         plugin_id: plugin.model.id,
         slug: plugin.model.slug.clone(),
         quota_bytes,
-        read_carts,
+        read_carts: read.contains(&"carts"),
+        read_orders: read.contains(&"orders"),
+        read_products: read.contains(&"products"),
         scope_customer: Some(customer_id),
     };
     let input = json!({

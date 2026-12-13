@@ -126,7 +126,8 @@ o core executa por eles, e o dono da loja aprova cada uma ao instalar ou atualiz
 - [ ] Opt-in de marketing na conta do cliente (cadastro, checkout e página da conta, com data e
   origem, desligado por padrão), usado pelo `read_carts` no lugar da escolha de cookies. Necessário antes de qualquer
   plugin enviar mensagens de marketing por conta própria.
-- [ ] Acesso de leitura a pedidos e produtos.
+- [x] Acesso de leitura a pedidos e produtos: `read_orders` e `read_products`, com páginas, sem dados
+  pessoais nem custo, uma aprovação por tipo.
 - [x] Painéis do Admin vindos de plugins, primeiro slot `customer.detail`: um plugin declara o slot e
   descreve o painel como blocos JSON (`text`, `notice`, `stats`, `table`). O Admin o desenha como uma aba
   da tela do cliente com componentes fixos, então um plugin nunca entrega código de interface.

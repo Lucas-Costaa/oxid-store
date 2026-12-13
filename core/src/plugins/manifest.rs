@@ -160,7 +160,7 @@ fn default_storage_kb() -> u32 {
 pub struct CapabilitySpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage: Option<StorageSpec>,
-    /// Dados da loja que o plugin lê por funções do núcleo (hoje só `carts`).
+    /// Dados da loja que o plugin lê por funções do núcleo (`carts`, `orders`, `products`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub read: Vec<String>,
     /// Painéis que o plugin desenha nas telas do Admin, em lugares fixos.
@@ -396,6 +396,12 @@ impl PluginManifest {
         }
         if self.read_resources().contains(&"carts") {
             names.extend(["read_carts", "read_customer_cart"]);
+        }
+        if self.read_resources().contains(&"orders") {
+            names.push("read_orders");
+        }
+        if self.read_resources().contains(&"products") {
+            names.push("read_products");
         }
         names
     }
@@ -835,6 +841,23 @@ mod tests {
         let none = integration_with(json!({}));
         assert!(none.read_resources().is_empty());
         assert!(none.host_function_names().is_empty());
+    }
+
+    #[test]
+    fn each_read_kind_has_its_own_grant_and_function() {
+        let carts = integration_with(json!({ "read": ["carts"] }));
+        let all = integration_with(json!({ "read": ["carts", "orders", "products"] }));
+        let added: Vec<String> =
+            all.grants().into_iter().filter(|g| !carts.grants().contains(g)).collect();
+        assert_eq!(added, vec!["capability:read:orders", "capability:read:products"]);
+        assert_eq!(
+            integration_with(json!({ "read": ["orders"] })).host_function_names(),
+            vec!["read_orders"]
+        );
+        assert_eq!(
+            integration_with(json!({ "read": ["products"] })).host_function_names(),
+            vec!["read_products"]
+        );
     }
 
     #[test]

@@ -2,6 +2,13 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+
+- Plugins of type `integration` can read orders and products: `"read": ["orders", "products"]` in `capabilities`, with the host functions `read_orders` and `read_products`. Pages of up to 100 records with a cursor. Orders carry no name, e-mail, address, document or payment data, and products carry no cost. The approval screen lists each kind in plain words, and an update that adds one needs a new approval.
+- Each plugin run that reads store data, carts included, now writes one Audit Log entry (`plugin_data.read`) with the number of records.
+
 ## 0.0.15-beta · 2026-12-13
 
 ### Fixed

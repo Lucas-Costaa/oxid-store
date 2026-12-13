@@ -134,6 +134,8 @@ async fn run_migrate(
         slug: plugin.slug.clone(),
         quota_bytes,
         read_carts: false,
+        read_orders: false,
+        read_products: false,
         scope_customer: None,
     };
     let output = wasm_host::call_extism_json_with_host(
