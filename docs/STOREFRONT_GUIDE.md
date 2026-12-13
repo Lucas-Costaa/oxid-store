@@ -4,6 +4,8 @@ This guide documents every rule, endpoint contract, and best practice for buildi
 
 ---
 
+> **Ready-made theme:** [oxid-store-storefront-template](https://github.com/oxid-store/oxid-store-storefront-template) is a complete dark theme (Oriental Brutalismo). Upload the `.zip` from its releases in **Admin → Storefront**, or fork it as a starting point.
+
 ## 1. Golden Rules (Mandatory)
 
 1. **Monetary values are always integer cents (`i64`):** Every `*_cents` field (`price_cents`, `compare_at_price_cents`, `subtotal_cents`, `shipping_cents`, `discount_cents`, `total_cents`) is an integer in cents. Never send floats to the API.

@@ -1,98 +1,42 @@
 @import "tailwindcss";
 
 /*
- * Oriental Brutalismo. The views keep the stone/red/emerald utility names, and this theme
- * points them at the concept tokens, so the whole storefront follows one palette. To retint
- * the store change --color-primary (and the red scale below) only.
+ * Classic light look. The views use Tailwind's stone/red/emerald names; the component classes
+ * below take their colors from these variables, so a theme can retint them in one place.
  */
 :root {
-  --color-canvas: #171717;
-  --color-surface1: #06110c;
-  --color-surface2: #0f1f17;
-  --color-text: #dedfd7;
-  --color-text-muted: #7e8790;
-  --color-hairline: rgba(222, 223, 215, 0.08);
-  --color-hairline-strong: rgba(222, 223, 215, 0.2);
-  --color-primary: #a31c1b;
-  --color-on-primary: #f3ece6;
-  --font-display: "Archivo Black", "Arial Black", sans-serif;
-  --font-body: "Space Grotesk", system-ui, sans-serif;
+  --color-canvas: #fafaf9;
+  --color-surface1: #ffffff;
+  --color-surface2: #ffffff;
+  --color-text: #1c1917;
+  --color-text-muted: #79716b;
+  --color-hairline: #e7e5e4;
+  --color-hairline-strong: #d6d3d1;
+  --color-primary: #1c1917;
+  --color-on-primary: #fafaf9;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme {
-  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-display: "Archivo Black", "Arial Black", sans-serif;
-
-  --color-white: #06110c;
-  --color-black: #171717;
-  --color-stone-50: #171717;
-  --color-stone-100: #0f1f17;
-  --color-stone-200: #26332c;
-  --color-stone-300: #3a4640;
-  --color-stone-400: #7e8790;
-  --color-stone-500: #98a0a6;
-  --color-stone-600: #b0b4b8;
-  --color-stone-700: #c4c6c1;
-  --color-stone-800: #d3d4cd;
-  --color-stone-900: #dedfd7;
-  --color-stone-950: #0b0b0b;
-
-  --color-red-50: #2a1212;
-  --color-red-200: #6b2423;
-  --color-red-400: #e8706d;
-  --color-red-500: #c43a38;
-  --color-red-600: #a31c1b;
-  --color-red-700: #a31c1b;
-  --color-red-800: #8a1716;
-  --color-emerald-50: #0c2a1f;
-  --color-emerald-200: #1f5a43;
-  --color-emerald-400: #4ade9a;
-  --color-emerald-500: #22b573;
-  --color-emerald-600: #1a9a63;
-  --color-emerald-700: #14704a;
-  --color-emerald-800: #7fe0b3;
-  --color-amber-50: #2b2208;
-  --color-amber-200: #5c4a12;
-  --color-amber-300: #7a6218;
-  --color-amber-700: #e0b43c;
-  --color-amber-800: #ecc766;
-  --color-amber-900: #f2d58a;
-  --color-sky-50: #0b2230;
-  --color-sky-200: #1d4a66;
-  --color-sky-800: #8cc8ee;
-  --color-indigo-50: #17163a;
-  --color-indigo-200: #34317a;
-  --color-indigo-800: #b3b0f2;
-
-  --color-on-primary: #f3ece6;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
-  --radius-3xl: 4px;
-  --shadow-2xs: none;
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  --shadow-xl: none;
-  --shadow-2xl: none;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-on-primary: #fafaf9;
+  /* red-400 is used for error and accent text: it needs contrast on white */
+  --color-red-400: #c10007;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    color-scheme: dark;
-    accent-color: #e8706d;
   }
 
   body {
     font-family: var(--font-body);
     background-color: var(--color-canvas);
-    background-image: radial-gradient(rgba(222, 223, 215, 0.06) 1px, transparent 1.5px);
-    background-size: 30px 30px;
     color: var(--color-text);
   }
 
@@ -102,40 +46,13 @@
   }
 
   h1, h2 {
-    font-family: var(--font-display);
-    text-transform: uppercase;
+    font-weight: 700;
     letter-spacing: -0.01em;
-    font-weight: 400;
-  }
-  h1::after {
-    content: ".";
-    color: var(--color-primary);
-  }
-
-  ::selection {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-primary);
-    outline-offset: 3px;
-  }
-  /* The accent is dark: on the dark surfaces the ring gets a light inner line to stay visible. */
-  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
-    outline: 2px solid #e8706d;
     outline-offset: 2px;
-  }
-  input, select, textarea {
-    background-color: var(--color-surface2);
-    color: var(--color-text);
-  }
-  input::placeholder, textarea::placeholder {
-    color: var(--color-text-muted);
-  }
-  img {
-    /* flat, matte: the concept has no glow or gloss */
-    filter: saturate(0.92);
   }
 }
 
@@ -147,7 +64,7 @@
     gap: 8px;
     min-height: 44px;
     padding: 0 20px;
-    border-radius: 4px;
+    border-radius: 12px;
     border: 1px solid var(--color-hairline-strong);
     background: transparent;
     color: var(--color-text);
@@ -160,7 +77,7 @@
   .btn:active { transform: translateY(1px); }
   .btn:disabled { opacity: 0.4; pointer-events: none; }
   .btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
-  .btn--primary:hover { border-color: var(--color-primary); filter: brightness(1.12); }
+  .btn--primary:hover { border-color: #44403b; background: #44403b; }
   .btn--sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
   .btn--block { width: 100%; }
 
@@ -170,12 +87,12 @@
     padding: 10px 14px;
     background: var(--color-surface2);
     border: 1px solid var(--color-hairline-strong);
-    border-radius: 4px;
+    border-radius: 12px;
     color: var(--color-text);
     font: 400 15px var(--font-body);
   }
   .field:focus { outline: none; border-color: var(--color-text); }
-  .field--error { border-color: #e8706d; }
+  .field--error { border-color: #c10007; }
   .field-label {
     display: block;
     margin-bottom: 6px;
@@ -184,13 +101,13 @@
     text-transform: uppercase;
     color: var(--color-text-muted);
   }
-  .field-error { margin-top: 6px; font-size: 13px; color: #e8706d; }
+  .field-error { margin-top: 6px; font-size: 13px; color: #c10007; }
   .field-help { margin-top: 6px; font-size: 13px; color: var(--color-text-muted); }
 
   .panel {
     background: var(--color-surface1);
     border: 1px solid var(--color-hairline-strong);
-    border-radius: 4px;
+    border-radius: 12px;
   }
   .label {
     font: 12px/1.4 var(--font-mono);
@@ -205,7 +122,7 @@
     min-height: 32px;
     padding: 0 12px;
     border: 1px solid var(--color-hairline-strong);
-    border-radius: 4px;
+    border-radius: 12px;
     font: 12px var(--font-mono);
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -219,10 +136,10 @@
     color: var(--color-canvas);
   }
   .skeleton {
-    background: linear-gradient(90deg, #0f1f17 0%, #16291f 50%, #0f1f17 100%);
+    background: linear-gradient(90deg, #e7e5e4 0%, #f5f5f4 50%, #e7e5e4 100%);
     background-size: 200% 100%;
     animation: skeleton 1.4s linear infinite;
-    border-radius: 4px;
+    border-radius: 12px;
   }
   .stars { display: flex; gap: 2px; align-items: center; }
   .stars svg { display: block; flex: none; }
@@ -234,7 +151,7 @@
     padding: 10px 14px;
     background: var(--color-primary);
     color: var(--color-on-primary);
-    border-radius: 4px;
+    border-radius: 12px;
   }
   .skip-link:focus { top: 8px; }
 }

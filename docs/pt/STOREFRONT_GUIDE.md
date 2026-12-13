@@ -4,6 +4,8 @@ Este guia documenta todas as regras, contratos de endpoint e boas práticas para
 
 ---
 
+> **Tema pronto:** o [oxid-store-storefront-template](https://github.com/oxid-store/oxid-store-storefront-template) é um tema escuro completo (Oriental Brutalismo). Envie o `.zip` das releases em **Admin → Vitrine**, ou faça um fork como ponto de partida.
+
 ## 1. Regras de ouro (obrigatórias) {#_1-golden-rules-mandatory}
 
 1. **Valores monetários são sempre centavos inteiros (`i64`):** Todo campo `*_cents` (`price_cents`, `compare_at_price_cents`, `subtotal_cents`, `shipping_cents`, `discount_cents`, `total_cents`) é um inteiro em centavos. Nunca envie floats para a API.

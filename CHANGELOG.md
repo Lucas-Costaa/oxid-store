@@ -4,6 +4,10 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Changed
+
+- Bundled storefront: back to the classic light look (Plus Jakarta Sans, stone palette), keeping the features added in 0.0.13-beta. The dark Oriental Brutalismo look is now a separate theme you can upload or fork: [oxid-store-storefront-template](https://github.com/oxid-store/oxid-store-storefront-template).
+
 ## 0.0.13-beta · 2026-12-13
 
 ### Added
