@@ -2,15 +2,7 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
-
-### Changed
-
-- Reviews: a physical product can only be reviewed after the order is **delivered** (marked in the Admin, or confirmed by the customer). A digital product still only needs a paid order.
-
-### Added
-
-- Bundled storefront: the order page shows the photo of each item, and the items of the order page and of the checkout summary open the product. The storefront order endpoints return `product_slug` and `image_url` per item.
+## 0.0.14-beta · 2026-12-13
 
 ### Fixed
 
@@ -20,11 +12,13 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Bundled storefront: the order page shows the photo of each item, and the items of the order page and of the checkout summary open the product. The storefront order endpoints return `product_slug` and `image_url` per item.
 - Buying without an account keeps working, and the orders can now be followed: once the customer proves the e-mail (password link, sign-in code or Google), the guest orders made with that address move to their account. **Forgot my password** creates the account for someone who only bought as a guest. Migration `m20250218_000370` adds an index.
 - Bundled storefront: the checkout shows "Calculando o frete..." while the quote is on the way, and ignores a late answer for a ZIP code the customer already changed.
 
 ### Changed
 
+- Reviews: a physical product can only be reviewed after the order is **delivered** (marked in the Admin, or confirmed by the customer). A digital product still only needs a paid order.
 - Bundled storefront: back to the classic light look (Plus Jakarta Sans, stone palette), keeping the features added in 0.0.13-beta. The dark Oriental Brutalismo look is now a separate theme you can upload or fork: [oxid-store-storefront-template](https://github.com/oxid-store/oxid-store-storefront-template).
 
 ## 0.0.13-beta · 2026-12-13
