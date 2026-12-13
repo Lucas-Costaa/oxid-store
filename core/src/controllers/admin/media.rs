@@ -2,9 +2,13 @@ use axum::extract::{Multipart, Path, Query};
 use loco_rs::prelude::*;
 use uuid::Uuid;
 
-use crate::services::{
-    auth::AuthAdmin,
-    media::{self, ListMediaFilter},
+use crate::{
+    controllers::upload,
+    services::{
+        auth::AuthAdmin,
+        media::{self, ListMediaFilter},
+        media_import::MAX_IMAGE_BYTES,
+    },
 };
 
 pub(crate) async fn list(
@@ -28,7 +32,7 @@ pub(crate) async fn upload(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| Error::BadRequest(format!("invalid multipart payload: {e}")))?
+        .map_err(upload::read_error(MAX_IMAGE_BYTES))?
     {
         match field.name() {
             Some("alt_text") => {
@@ -41,10 +45,7 @@ pub(crate) async fn upload(
             }
             Some("file") => {
                 file_name = field.file_name().map(ToString::to_string);
-                let data = field
-                    .bytes()
-                    .await
-                    .map_err(|e| Error::BadRequest(format!("failed to read file bytes: {e}")))?;
+                let data = upload::file_bytes(field, MAX_IMAGE_BYTES).await?;
                 file_bytes = Some(data.to_vec());
             }
             _ => {}

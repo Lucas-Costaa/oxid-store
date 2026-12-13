@@ -54,5 +54,6 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 schemars = { version = "1", features = ["chrono04", "uuid1"] }
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
 loco-rs = { version = "1.4", features = ["testing", "with-db", "db-postgres"] }
 tokio = { version = "1", features = ["full"] }

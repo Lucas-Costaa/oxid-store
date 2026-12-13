@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use zip::ZipArchive;
 
 use crate::{
-    controllers::storefront::spa::storefront_dir,
+    controllers::{storefront::spa::storefront_dir, upload},
     services::{
         audit::{self, AuditActor},
         auth::{AuthAdmin, AuthAdminOnly},
@@ -21,7 +21,7 @@ use crate::{
     },
 };
 
-const MAX_ZIP_BYTES: usize = 50 * 1024 * 1024; // 50 MB compressed
+pub(crate) const MAX_ZIP_BYTES: usize = 50 * 1024 * 1024; // 50 MB compressed
 const MAX_EXTRACTED_BYTES: u64 = 100 * 1024 * 1024; // 100 MB uncompressed (ZIP bomb protection)
 const MAX_SINGLE_FILE_BYTES: u64 = 25 * 1024 * 1024; // 25 MB per file
 const MAX_FILES: usize = 2000;
@@ -374,13 +374,10 @@ pub(crate) async fn upload_theme(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| Error::BadRequest(format!("invalid multipart payload: {e}")))?
+        .map_err(upload::read_error(MAX_ZIP_BYTES))?
     {
         if field.name() == Some("file") || zip_bytes.is_none() {
-            let data = field
-                .bytes()
-                .await
-                .map_err(|e| Error::BadRequest(format!("failed reading uploaded file: {e}")))?;
+            let data = upload::file_bytes(field, MAX_ZIP_BYTES).await?;
             if !data.is_empty() {
                 zip_bytes = Some(data.to_vec());
                 break;
