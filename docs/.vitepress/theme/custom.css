@@ -42,6 +42,7 @@
   --vp-c-brand-soft: var(--ob-primary-soft);
 
   --vp-nav-height: 68px;
+  --vp-layout-top-height: 36px;
   --vp-sidebar-width: 280px;
   --vp-layout-max-width: 1480px;
 
@@ -108,6 +109,13 @@ body {
   padding-top: 28px !important;
 }
 
+/* Desktop: the title block covers the sidebar top, so start below it */
+@media (min-width: 960px) {
+  .VPSidebar {
+    padding-top: var(--vp-nav-height) !important;
+  }
+}
+
 .VPSidebarItem.level-0 > .item > .text {
   font-family: 'JetBrains Mono', monospace !important;
   font-size: 11px !important;
@@ -132,7 +140,7 @@ body {
 
 /* Home Hero — Generous Ma (間) Breathing Room */
 .VPHero {
-  padding-top: calc(var(--vp-nav-height) + 64px) !important;
+  padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height) + 64px) !important;
   padding-bottom: 72px !important;
 }
 
@@ -447,4 +455,75 @@ body {
   font-size: 13px !important;
   color: var(--ob-text-muted) !important;
   margin-top: 6px;
+}
+
+
+/* Docs marker bar (layout-top slot) */
+.docs-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--vp-z-index-layout-top);
+  height: var(--vp-layout-top-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 16px;
+  background: var(--ob-surface1);
+  border-bottom: 1px solid var(--ob-primary);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.docs-topbar__label {
+  color: var(--ob-primary-hover);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+
+.docs-topbar__text {
+  color: var(--ob-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.docs-topbar__link {
+  color: var(--ob-text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--ob-hairline-strong);
+  transition: border-color 0.14s var(--ob-ease), color 0.14s var(--ob-ease);
+}
+
+.docs-topbar__link:hover {
+  color: var(--ob-on-primary);
+  border-color: var(--ob-primary);
+}
+
+@media (max-width: 639px) {
+  .docs-topbar {
+    justify-content: space-between;
+    font-size: 10px;
+  }
+  .docs-topbar__text {
+    display: none;
+  }
+}
+
+/* Navbar title: product name plus a DOCS tag */
+.VPNavBarTitle .title::after {
+  content: 'DOCS';
+  margin-left: 10px;
+  padding: 2px 6px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--ob-on-primary);
+  background: var(--ob-primary);
+  border-radius: 2px;
 }
