@@ -145,7 +145,7 @@ const signInTarget = computed(() => ({ path: '/account', query: { next: `/p/${pr
         <div class="panel p-5 space-y-3">
           <p class="label">Sua avaliação</p>
           <template v-if="!customer">
-            <p class="text-sm text-stone-600">Quem comprou este produto pode avaliar. Entre na sua conta para continuar.</p>
+            <p class="text-sm text-stone-600">Quem recebeu este produto pode avaliar. Entre na sua conta para continuar.</p>
             <RouterLink :to="signInTarget" class="btn btn--sm">Entrar</RouterLink>
           </template>
           <template v-else-if="!eligibility">
@@ -184,7 +184,7 @@ const signInTarget = computed(() => ({ path: '/account', query: { next: `/p/${pr
             <ReviewForm :slug="slug" @saved="saved" />
           </template>
           <p v-else-if="eligibility.reason === 'not_purchased'" class="text-sm text-stone-600">
-            Só quem comprou este produto pode avaliar. Depois da compra, volte aqui.
+            Só quem recebeu este produto pode avaliar. Depois da entrega, volte aqui.
           </p>
         </div>
       </div>

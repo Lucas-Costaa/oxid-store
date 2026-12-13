@@ -27,6 +27,7 @@ use crate::{
 };
 
 /// Order statuses that count as a purchase. Pending, canceled, expired and returned do not.
+/// A physical product also has to be `delivered`; a digital one counts as soon as it is paid.
 pub const PURCHASE_STATUSES: [&str; 4] = ["paid", "processing", "shipped", "delivered"];
 pub const STATUSES: [&str; 3] = ["pending", "approved", "rejected"];
 pub const MAX_IMAGES: u64 = 3;
@@ -356,7 +357,7 @@ async fn active_product(ctx: &AppContext, slug: &str) -> Result<products::Model>
         .ok_or_else(|| Error::NotFound)
 }
 
-/// The newest order of this customer that has the product and counts as a purchase.
+/// The newest order of this customer with the product, received (physical) or paid (digital).
 pub async fn qualifying_order(
     ctx: &AppContext,
     customer_id: Uuid,
@@ -369,8 +370,10 @@ pub async fn qualifying_order(
             "SELECT o.id AS id FROM orders o \
              JOIN order_items oi ON oi.order_id = o.id \
              JOIN product_variants v ON v.id = oi.variant_id \
+             JOIN products p ON p.id = v.product_id \
              WHERE o.customer_id = $1 AND v.product_id = $2 \
                AND o.status IN ('paid', 'processing', 'shipped', 'delivered') \
+               AND (o.status = 'delivered' OR p.product_type = 'digital') \
              ORDER BY o.created_at DESC LIMIT 1",
             [customer_id.into(), product_id.into()],
         ))
@@ -624,7 +627,7 @@ pub async fn create(
 
     let order_id = qualifying_order(ctx, customer_id, product.id)
         .await?
-        .ok_or_else(|| forbidden("only customers who bought this product can review it"))?;
+        .ok_or_else(|| forbidden("only customers who received this product can review it"))?;
     if own_for_product(ctx, customer_id, product.id).await?.is_some() {
         return Err(conflict("you already reviewed this product; edit your review instead"));
     }

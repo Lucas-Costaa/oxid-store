@@ -76,7 +76,7 @@ reaches it.
 ### Reviews
 
 Open **Reviews** and turn on **Accept customer reviews** (it starts off). Only a signed-in customer
-who bought the product can review it, once, with 1 to 5 stars, a text and up to 3 photos. Nothing
+who received the product can review it (a digital product only has to be paid), once, with 1 to 5 stars, a text and up to 3 photos. Nothing
 shows in the store until you approve it. The menu shows how many are waiting.
 
 - **Approve** shows it on the product page; **Reject** hides it; **Delete** removes it and its photos.

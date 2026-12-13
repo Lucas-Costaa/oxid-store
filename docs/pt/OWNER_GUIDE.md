@@ -76,7 +76,7 @@ atingi-lo.
 ### Avaliações {#reviews}
 
 Abra **Avaliações** e ative **Aceitar avaliações de clientes** (começa desligado). Só um cliente logado
-que comprou o produto pode avaliá-lo, uma vez, com 1 a 5 estrelas, um texto e até 3 fotos. Nada
+que recebeu o produto (digital: basta estar pago) pode avaliá-lo, uma vez, com 1 a 5 estrelas, um texto e até 3 fotos. Nada
 aparece na loja até você aprovar. O menu mostra quantas estão esperando.
 
 - **Aprovar** exibe na página do produto; **Rejeitar** esconde; **Excluir** remove a avaliação e as fotos dela.
