@@ -299,6 +299,12 @@ const activeTab = computed(() => {
 })
 const showStoreSave = computed(() => STORE_FORM_TABS.includes(activeTab.value))
 
+function showInvalidTab(event: Event) {
+  const panel = (event.target as HTMLElement).closest('[role="tabpanel"]')
+  const id = panel?.id.replace('settings-panel-', '')
+  if (id && id !== activeTab.value) selectTab(id)
+}
+
 function selectTab(id: string, focus = false) {
   router.replace({ query: { ...route.query, tab: id } })
   if (focus) nextTick(() => document.getElementById(`settings-tab-${id}`)?.focus())
@@ -363,7 +369,8 @@ onMounted(async () => {
 
     <FeedbackBar :error="store.error.value" :feedback="store.feedback.value" />
 
-    <form class="settings-form" @submit.prevent="saveStoreSettings">
+    <!-- An invalid field in a hidden tab blocks Save without a word: open its tab. -->
+    <form class="settings-form" @submit.prevent="saveStoreSettings" @invalid.capture="showInvalidTab">
       <div id="settings-panel-store" class="bento" role="tabpanel" tabindex="0" aria-labelledby="settings-tab-store" v-show="activeTab === 'store'">
       <section class="card col-12" style="display: grid; gap: 18px">
         <div class="card__head" style="margin-bottom: 0">
@@ -516,9 +523,9 @@ onMounted(async () => {
             </thead>
             <tbody>
               <tr v-for="(rule, index) in installmentRules" :key="index">
-                <td><input v-model.number="rule.from" type="number" min="2" max="21" step="1" class="field" style="width: 90px" :aria-label="t('set.inst.from')" /></td>
-                <td><input v-model.number="rule.to" type="number" min="2" max="21" step="1" class="field" style="width: 90px" :aria-label="t('set.inst.to')" /></td>
-                <td><input v-model.number="rule.fee_percent" type="number" min="0" max="100" step="0.01" class="field" style="width: 110px" :aria-label="t('set.inst.fee')" /></td>
+                <td><input v-model.number="rule.from" form="set-installments-form" type="number" min="1" max="21" step="1" class="field" style="width: 90px" :aria-label="t('set.inst.from')" /></td>
+                <td><input v-model.number="rule.to" form="set-installments-form" type="number" min="1" max="21" step="1" class="field" style="width: 90px" :aria-label="t('set.inst.to')" /></td>
+                <td><input v-model.number="rule.fee_percent" form="set-installments-form" type="number" min="0" max="100" step="0.01" class="field" style="width: 110px" :aria-label="t('set.inst.fee')" /></td>
                 <td><button type="button" class="btn" @click="removeInstallmentRule(index)">{{ t('set.inst.remove') }}</button></td>
               </tr>
             </tbody>
