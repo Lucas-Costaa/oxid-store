@@ -126,7 +126,8 @@ the core runs for them, and the store owner approves each one when installing or
 - [x] Marketing opt-in on the customer account (signup, checkout and account page, with date and
   origin, off by default), used by `read_carts` instead of the cookie choice. Required before any
   plugin sends marketing messages by itself.
-- [ ] Read access to orders and products.
+- [x] Read access to orders and products: `read_orders` and `read_products`, paginated, without
+  personal data or cost, one approval per kind.
 - [x] Admin panels from plugins, first slot `customer.detail`: a plugin declares the slot and
   describes the panel as JSON blocks (`text`, `notice`, `stats`, `table`). The Admin draws it as a tab
   of the customer screen with fixed components, so a plugin never ships interface code.
@@ -134,14 +135,14 @@ the core runs for them, and the store owner approves each one when installing or
   the plugin, and written rules for where and how a plugin may add things to the Admin.
 - [x] Safe plugin updates: `data_version` and `migrate(from, to)` with a data copy first, automatic
   rollback of data and files if it fails, and a confirmation when going back to an older data format.
-- [ ] A test call of the new version before it replaces the running one.
+- [x] A test call of the new version before it replaces the running one (the optional `self_test` export).
 - [x] Approval screen that lists `storage`, `read`, order data and Admin panels in plain words,
   marks what is new on an update, and warns when a plugin reads customer data and may contact an
   outside host. Plus an author guide (ask for the least, expand first, remove later).
 - [x] Example plugin `abandoned-carts` (`oxid-store-plugin-abandoned-carts`): finds stale carts, keeps a
   work queue, lets a CRM pull it and clears it when the customer is deleted. Sending to a CRM by
   itself waits for the outbound request log below.
-- [ ] Data leaving the store: outbound requests logged by destination and size, and a rule that a
+- [x] Data leaving the store: outbound requests logged by destination and size, and a rule that a
   plugin with `read` can only reach hosts the owner approved. A reviewed and signed plugin registry
   comes later, as an extra layer and not the only defense.
 
@@ -348,6 +349,8 @@ server once. The plugin can offer both ways and the owner chooses.
 
 ## Later
 
+- [ ] Better media library: folders, tags, moving or deleting several files at once, filters by type
+  and date, and seeing where each file is used. Today it only searches by file name. Also through MCP.
 - [ ] Google Drive and other integration plugins.
 - [x] Google Merchant Center: built in, in Admin → Plugins, off until the owner turns it on.
 - [ ] Category tree with images.

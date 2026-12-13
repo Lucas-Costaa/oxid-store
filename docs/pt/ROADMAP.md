@@ -126,7 +126,8 @@ o core executa por eles, e o dono da loja aprova cada uma ao instalar ou atualiz
 - [x] Opt-in de marketing na conta do cliente (cadastro, checkout e página da conta, com data e
   origem, desligado por padrão), usado pelo `read_carts` no lugar da escolha de cookies. Necessário antes de qualquer
   plugin enviar mensagens de marketing por conta própria.
-- [ ] Acesso de leitura a pedidos e produtos.
+- [x] Acesso de leitura a pedidos e produtos: `read_orders` e `read_products`, com páginas, sem dados
+  pessoais nem custo, uma aprovação por tipo.
 - [x] Painéis do Admin vindos de plugins, primeiro slot `customer.detail`: um plugin declara o slot e
   descreve o painel como blocos JSON (`text`, `notice`, `stats`, `table`). O Admin o desenha como uma aba
   da tela do cliente com componentes fixos, então um plugin nunca entrega código de interface.
@@ -134,14 +135,14 @@ o core executa por eles, e o dono da loja aprova cada uma ao instalar ou atualiz
   o plugin e regras escritas sobre onde e como um plugin pode adicionar coisas ao Admin.
 - [x] Atualizações seguras de plugins: `data_version` e `migrate(from, to)` com uma cópia dos dados antes, rollback
   automático de dados e arquivos se falhar, e uma confirmação ao voltar para um formato de dados mais antigo.
-- [ ] Uma chamada de teste da nova versão antes de ela substituir a que está em execução.
+- [x] Uma chamada de teste da nova versão antes de ela substituir a que está em execução (o export opcional `self_test`).
 - [x] Tela de aprovação que lista `storage`, `read`, dados de pedidos e painéis do Admin em linguagem simples,
   marca o que é novo em uma atualização e avisa quando um plugin lê dados de clientes e pode contatar um
   host externo. Mais um guia para autores (peça o mínimo, amplie primeiro, remova depois).
 - [x] Plugin de exemplo `abandoned-carts` (`oxid-store-plugin-abandoned-carts`): encontra carrinhos parados, mantém uma
   fila de trabalho, deixa um CRM puxá-la e a limpa quando o cliente é excluído. O envio a um CRM por conta
   própria espera o log de requisições de saída abaixo.
-- [ ] Dados saindo da loja: requisições de saída registradas por destino e tamanho, e uma regra de que um
+- [x] Dados saindo da loja: requisições de saída registradas por destino e tamanho, e uma regra de que um
   plugin com `read` só pode alcançar hosts aprovados pelo dono. Um registro de plugins revisado e assinado
   vem depois, como uma camada extra e não como a única defesa.
 
@@ -348,6 +349,8 @@ uma vez. O plugin pode oferecer os dois modos e o dono escolhe.
 
 ## Depois {#later}
 
+- [ ] Biblioteca de mídia melhor: pastas, etiquetas, mover ou excluir vários arquivos de uma vez,
+  filtros por tipo e data, e ver onde cada arquivo é usado. Hoje só há busca pelo nome. Também pelo MCP.
 - [ ] Google Drive e outros plugins de integração.
 - [x] Google Merchant Center: nativo, em Admin → Plugins, desligado até o dono ligá-lo.
 - [ ] Árvore de categorias com imagens.

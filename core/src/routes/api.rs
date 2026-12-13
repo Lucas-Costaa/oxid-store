@@ -449,6 +449,7 @@ fn admin_plugins() -> Routes {
         .add("/{slug}", delete(handlers::remove))
         .add("/{slug}/test", post(handlers::test))
         .add("/{slug}/versions", get(handlers::list_versions))
+        .add("/{slug}/outbound", get(handlers::outbound_report))
         .add(
             "/{slug}/versions/{version}/activate",
             post(handlers::activate_version),

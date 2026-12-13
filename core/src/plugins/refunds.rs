@@ -73,7 +73,7 @@ pub async fn refund(ctx: &AppContext, slug: &str, mut request: Value) -> Result<
         manager::plugins_base_path(ctx)
             .join(&model.slug)
             .join("plugin.wasm"),
-        manifest.permissions,
+        manager::egress(ctx, &model, &manifest, manifest.permissions.clone()).await?,
         EXPORT.to_string(),
         json!(request),
     )

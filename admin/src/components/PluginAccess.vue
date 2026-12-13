@@ -8,7 +8,7 @@ const props = defineProps<{ manifest: PluginManifest; newGrants?: string[] }>()
 
 const readsCustomerData = computed(
   () =>
-    (props.manifest.capabilities?.read ?? []).includes('carts') ||
+    (props.manifest.capabilities?.read ?? []).some((r) => r === 'carts' || r === 'orders') ||
     !!props.manifest.integration?.order_details,
 )
 
@@ -57,6 +57,7 @@ const isNew = (key: string) => props.newGrants?.includes(key)
     >
       <strong>{{ t('access.riskTitle') }}</strong>
       {{ t('access.risk', { hosts: hosts.join(', ') }) }}
+      {{ t('access.hostsOnly') }}
     </p>
     <p
       v-else-if="readsCustomerData"

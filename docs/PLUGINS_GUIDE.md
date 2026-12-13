@@ -397,19 +397,59 @@ manifest, the store owner approves it on install, and the core exposes a host fu
 a ready-made view of the data.
 
 ```json
-"capabilities": { "read": ["carts"] }
+"capabilities": { "read": ["orders", "products"] }
 ```
 
 | Resource | Host function | What it returns |
 | :--- | :--- | :--- |
 | `carts` | `read_carts` | Abandoned carts of customers who opted in to marketing |
+| `orders` | `read_orders` | Orders and their items, without personal data |
+| `products` | `read_products` | Products and variants, drafts included, without cost |
+
+Declare only the kinds you use: a module that imports the function of a kind it did not declare is
+refused.
 
 `read_carts` takes `{"idle_minutes": 60, "limit": 50}` (both optional; 1 to 43200 minutes and 1 to
 100 carts) and returns `{"ok": true, "carts": [...]}`. Each cart has `cart_id`, `customer` (`id`,
 `name`, `email`), `currency`, `last_activity_at`, `subtotal_cents` and `items` (`sku`, `product`,
 `variant`, `quantity`, `unit_price_cents`), newest activity first.
 
-Rules the core applies, not the plugin:
+### `read_orders` and `read_products`
+
+Both take `{"limit": 50, "cursor": "..."}` (both optional; 1 to 100 records) and return
+`{"ok": true, "orders": [...], "next_cursor": "...", "has_more": false}` (`products` for
+`read_products`), oldest first. A page also closes early when its records pass 256 KB, so trust
+`has_more`, not the number of records.
+
+- `next_cursor` is the position after the last record you got. Keep it (for example with
+  `store_set`) and send it next time to get only newer records. When there is nothing new, you get the
+  same cursor back. Treat it as an opaque string.
+- The order is the creation date, so a change to an old record does not show up again. For order
+  changes, subscribe to the `order.*` events. A record saved at the very moment you read can be
+  missed: walk from the start from time to time if you need every record.
+- An order has `order_id`, `order_number`, `status`, `customer_id` (null for guests),
+  `payment_method`, `subtotal_cents`, `shipping_cents`, `discount_cents`, `installment_fee_cents`,
+  `total_cents`, `created_at`, `updated_at`, `item_count` and `items` (at most 200: `variant_id`,
+  `product_id`, `sku`, `title`, `quantity`, `unit_price_cents`). It has **no** name, e-mail, address,
+  document, coupon code or payment data. If you need the address for an order you are told about, use
+  `order_details` on events, which the owner approves on its own.
+- A product has `product_id`, `title`, `slug`, `brand`, `status`, `product_type`, `price_on_request`,
+  `created_at`, `updated_at`, `variant_count` and `variants` (at most 200: `variant_id`, `sku`,
+  `title`, `gtin`, `price_cents`, `compare_at_price_cents`, `stock_quantity`). Cost is never included.
+- All amounts are integer cents.
+
+```rust
+#[host_fn]
+extern "ExtismHost" {
+    fn read_orders(input: String) -> String;
+}
+```
+
+### Rules
+
+The core applies them, not the plugin.
+
+For `read_carts`:
 
 - Only customers with the **marketing opt-in of their account** turned on. It is off by default; the
   customer turns it on at signup, checkout or on the account page, and can withdraw it at any time.
@@ -417,11 +457,48 @@ Rules the core applies, not the plugin:
   Signup with a password does not verify the e-mail: if your plugin sends messages, include a way to
   stop receiving them.
 - Only active customer accounts with items in the cart. Deleted accounts never appear.
+
+For every kind:
+
 - Reading counts toward the same limit of 500 host calls per run as storage.
-- The grant shows as `capability:read:carts`. An update that adds a resource needs a new approval.
+- Each kind is its own grant (`capability:read:carts`, `capability:read:orders`,
+  `capability:read:products`), listed in plain words on the approval screen. An update that adds one
+  needs a new approval and turns the plugin off until it gets it.
+- Each run that reads gets one Audit Log entry (`plugin_data.read`) with the number of records of each
+  kind.
 
 Read access plus an external host in `permissions` lets a plugin send this data out. The owner sees
 both grants together, so approve them only for a plugin you trust.
+
+## Outbound Requests
+
+The core makes every HTTP request a plugin asks for (the usual `http::request` of the PDK; nothing
+changes in your code) and applies these rules:
+
+- Only hosts in `permissions` (and, for `storage`, `email` and `ai` plugins, the host of
+  `config.endpoint`). Cloud metadata addresses are always refused.
+- A redirect is followed only to an allowed host. A `307` or `308` of a request with a body is not
+  followed: your plugin receives that response.
+- A plugin with `capabilities.read` reaches only hosts the owner approved. Turning the plugin on
+  approves the hosts in its manifest, and an update that adds a host turns it off until the owner
+  turns it on again. Such a plugin must name each host: patterns like `*.example.com` are refused.
+- Each request is logged with host, port, method, function, sizes, HTTP status and whether it was
+  sent, blocked or failed. Paths, query strings, headers and bodies are never logged. The owner sees
+  it on the plugin's page, in `GET /api/v1/admin/plugins/{slug}/outbound` and in the MCP tool
+  `list_plugin_outbound`. Entries are kept for 90 days.
+
+### Testing a new version before it replaces the running one (`self_test`)
+
+Export `self_test` to check yourself before an update takes over. When the plugin is on and its
+required settings are filled, the core calls it in the new package, before writing anything, with
+`{"config": {...}}`. Answer `{"ok": true}`. Any other answer (`{"ok": false, "error": "..."}`), an
+error or a timeout (10 seconds) refuses the update and the running version stays.
+
+- Do not charge, send or create anything: use a read-only call, such as checking the API key.
+- Store data and plugin storage are not available: `store_*` and `read_*` answer with an error.
+- The network reaches only hosts the running version already uses. A host that the update adds is not
+  approved yet, so do not call it here.
+- A plugin without `self_test` is checked only for the functions it must export, as before.
 
 ## Writing a Plugin the Owner Can Trust
 

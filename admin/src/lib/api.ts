@@ -822,6 +822,19 @@ export interface AfterSales {
   refunded_cents: number
 }
 
+export interface PluginOutboundReport {
+  retention_days: number
+  destinations: {
+    host: string
+    requests: number
+    blocked: number
+    failed: number
+    request_bytes: number
+    response_bytes: number
+    last_at: string
+  }[]
+}
+
 export interface PluginJob {
   id: string
   event_type: string

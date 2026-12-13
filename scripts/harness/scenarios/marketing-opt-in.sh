@@ -48,10 +48,10 @@ expect_jq "ticked at signup: date and origin are stored" '.opted_in and .origin 
 # read_carts follows the opt-in, not the cookie choice.
 mk_cart "$VARIANT" 1 "$A"
 mk_cart "$VARIANT" 1 "$B"
-READER="$HARNESS_ROOT/scripts/harness/.build/harness-reader.oxid"
+READER="$HARNESS_ROOT/scripts/harness/.build/harness-cart-reader.oxid"
 if [ -f "$READER" ]; then
   remove_all_plugins
-  install_plugin "$READER" harness-reader || exit 2
+  install_plugin "$READER" harness-cart-reader || exit 2
   echo "waiting for the carts to be idle for a minute ..."
   sleep 62
   panel() { api GET "/api/v1/admin/customers/$1/panels"; }

@@ -400,32 +400,108 @@ no manifest, o dono da loja aprova na instalação, e o core expõe uma função
 visão pronta dos dados.
 
 ```json
-"capabilities": { "read": ["carts"] }
+"capabilities": { "read": ["orders", "products"] }
 ```
 
 | Recurso | Função de host | O que devolve |
 | :--- | :--- | :--- |
 | `carts` | `read_carts` | Carrinhos abandonados de clientes que aceitaram receber marketing |
+| `orders` | `read_orders` | Pedidos e seus itens, sem dados pessoais |
+| `products` | `read_products` | Produtos e variações, inclusive rascunhos, sem o custo |
+
+Declare apenas os tipos que você usa: um módulo que importa a função de um tipo não declarado é
+recusado.
 
 `read_carts` recebe `{"idle_minutes": 60, "limit": 50}` (ambos opcionais; de 1 a 43200 minutos e de 1 a
 100 carrinhos) e devolve `{"ok": true, "carts": [...]}`. Cada carrinho tem `cart_id`, `customer` (`id`,
 `name`, `email`), `currency`, `last_activity_at`, `subtotal_cents` e `items` (`sku`, `product`,
 `variant`, `quantity`, `unit_price_cents`), com a atividade mais recente primeiro.
 
-Regras que o core aplica, não o plugin:
+### `read_orders` e `read_products`
+
+As duas recebem `{"limit": 50, "cursor": "..."}` (ambos opcionais; de 1 a 100 registros) e devolvem
+`{"ok": true, "orders": [...], "next_cursor": "...", "has_more": false}` (`products` em
+`read_products`), do mais antigo para o mais novo. Uma página também fecha antes quando os registros
+passam de 256 KB, então confie em `has_more`, não na quantidade de registros.
+
+- `next_cursor` é a posição depois do último registro recebido. Guarde (por exemplo com `store_set`) e
+  envie na próxima vez para receber só os registros mais novos. Quando não há nada novo, o mesmo cursor
+  volta. Trate como um texto opaco.
+- A ordem é a da data de criação, então uma mudança em um registro antigo não aparece de novo. Para
+  mudanças em pedidos, assine os eventos `order.*`. Um registro salvo no exato momento da leitura pode
+  ficar de fora: percorra desde o início de vez em quando se você precisa de todos.
+- Um pedido tem `order_id`, `order_number`, `status`, `customer_id` (nulo para visitante),
+  `payment_method`, `subtotal_cents`, `shipping_cents`, `discount_cents`, `installment_fee_cents`,
+  `total_cents`, `created_at`, `updated_at`, `item_count` e `items` (no máximo 200: `variant_id`,
+  `product_id`, `sku`, `title`, `quantity`, `unit_price_cents`). **Não** tem nome, e-mail, endereço,
+  documento, código de cupom nem dados de pagamento. Se você precisa do endereço de um pedido sobre o
+  qual é avisado, use `order_details` nos eventos, que o dono da loja aprova à parte.
+- Um produto tem `product_id`, `title`, `slug`, `brand`, `status`, `product_type`, `price_on_request`,
+  `created_at`, `updated_at`, `variant_count` e `variants` (no máximo 200: `variant_id`, `sku`,
+  `title`, `gtin`, `price_cents`, `compare_at_price_cents`, `stock_quantity`). O custo nunca vai.
+- Todos os valores são centavos inteiros.
+
+```rust
+#[host_fn]
+extern "ExtismHost" {
+    fn read_orders(input: String) -> String;
+}
+```
+
+### Regras
+
+Quem aplica é o core, não o plugin.
+
+Para `read_carts`:
 
 - Somente clientes com o **aceite de marketing da conta** ligado. Ele vem desligado; o cliente liga no
   cadastro, no checkout ou na página da conta, e pode retirar quando quiser. A escolha de cookies não
   conta. Uma caixa marcada por um visitante só vale depois que o e-mail é comprovado. O cadastro com
   senha não verifica o e-mail: se o seu plugin envia mensagens, inclua um jeito de parar de recebê-las.
 - Somente contas de clientes ativas com itens no carrinho. Contas excluídas nunca aparecem.
+
+Para todos os tipos:
+
 - A leitura conta para o mesmo limite de 500 chamadas de host por execução que o armazenamento.
-- A permissão aparece como `capability:read:carts`. Uma atualização que adiciona um recurso precisa de
-  uma nova aprovação.
+- Cada tipo é uma permissão própria (`capability:read:carts`, `capability:read:orders`,
+  `capability:read:products`), listada em linguagem simples na tela de aprovação. Uma atualização que
+  adiciona uma precisa de nova aprovação e deixa o plugin desligado até recebê-la.
+- Cada execução que lê gera uma entrada no Audit Log (`plugin_data.read`) com a quantidade de registros
+  de cada tipo.
 
 Acesso de leitura mais um host externo em `permissions` permite que um plugin envie esses dados para
 fora. O dono da loja vê as duas permissões juntas, então aprove-as somente para um plugin em que você
 confia.
+
+## Requisições de saída {#outbound-requests}
+
+O núcleo faz toda requisição HTTP que o plugin pede (o `http::request` normal do PDK; nada muda no
+seu código) e aplica estas regras:
+
+- Só os hosts de `permissions` (e, em plugins `storage`, `email` e `ai`, o host de
+  `config.endpoint`). Endereços de metadata de nuvem são sempre recusados.
+- Um redirecionamento só é seguido para um host liberado. Um `307` ou `308` de uma requisição com
+  corpo não é seguido: o plugin recebe essa resposta.
+- Um plugin com `capabilities.read` só alcança hosts que o dono aprovou. Ligar o plugin aprova os
+  hosts do manifest, e uma atualização que acrescenta um host o desliga até o dono ligar de novo.
+  Esse plugin precisa escrever cada host: padrões como `*.example.com` são recusados.
+- Cada requisição é registrada com host, porta, método, função, tamanhos, status HTTP e se foi
+  enviada, bloqueada ou falhou. Caminho, query, cabeçalhos e corpo nunca são registrados. O dono vê
+  isso na página do plugin, em `GET /api/v1/admin/plugins/{slug}/outbound` e na ferramenta MCP
+  `list_plugin_outbound`. Os registros ficam por 90 dias.
+
+### Testando a versão nova antes de ela substituir a atual (`self_test`) {#testing-a-new-version-self-test}
+
+Exporte `self_test` para se conferir antes de a atualização assumir. Com o plugin ligado e os campos
+obrigatórios preenchidos, o núcleo o chama no pacote novo, antes de gravar qualquer coisa, com
+`{"config": {...}}`. Responda `{"ok": true}`. Qualquer outra resposta (`{"ok": false, "error": "..."}`),
+um erro ou o tempo limite (10 segundos) recusa a atualização, e a versão em uso continua.
+
+- Não cobre, envie nem crie nada: use uma chamada só de leitura, como conferir a chave da API.
+- Dados da loja e armazenamento do plugin não estão disponíveis: `store_*` e `read_*` respondem com erro.
+- A rede só alcança hosts que a versão em uso já usa. Um host acrescentado pela atualização ainda não
+  foi aprovado, então não o chame aqui.
+- Um plugin sem `self_test` é conferido apenas pelas funções que precisa exportar, como antes.
 
 ## Escrevendo um plugin em que o dono da loja possa confiar {#writing-a-plugin-the-owner-can-trust}
 

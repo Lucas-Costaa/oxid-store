@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the fake plugins into scripts/harness/.build/*.oxid (the payment one twice: with and without
-# supports_installments, plus one that reads carts), with the toolchain of docs/PLUGINS_GUIDE.md ("Compiling the Example Plugin
+# Builds the fake plugins into scripts/harness/.build/*.oxid (one package per manifest: the payment one with
+# and without supports_installments, the reader one with three sets of read capabilities, and the cart
+# reader), with the toolchain of docs/PLUGINS_GUIDE.md ("Compiling the Example Plugin
 # (Rust + Docker)"): rust:1.85-slim + wasm32.
 # Needs docker and network access (for the crates). Safe to run again.
 set -euo pipefail
@@ -15,7 +16,14 @@ command -v docker >/dev/null || { echo "build.sh: docker not found" >&2; exit 2;
 for spec in harness-payment:plugin-harness-payment:manifest.json \
             harness-payment-installments:plugin-harness-payment:manifest.installments.json \
             harness-shipping:plugin-harness-shipping:manifest.json \
-            harness-reader:plugin-harness-reader:manifest.json; do
+            harness-outbound:plugin-harness-outbound:manifest.json \
+            harness-outbound-v2:plugin-harness-outbound:manifest.v2.json \
+            harness-outbound-v3:plugin-harness-outbound:manifest.v3.json \
+            harness-outbound-wildcard:plugin-harness-outbound:manifest.wildcard.json \
+            harness-reader:plugin-harness-reader:manifest.json \
+            harness-reader-carts:plugin-harness-reader:manifest.carts.json \
+            harness-reader-denied:plugin-harness-reader:manifest.denied.json \
+            harness-cart-reader:plugin-harness-cart-reader:manifest.json; do
   IFS=: read -r name example manifest <<<"$spec"
   dir="$ROOT/examples/$example"
   crate="${example//-/_}"
