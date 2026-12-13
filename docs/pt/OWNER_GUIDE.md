@@ -151,6 +151,6 @@ atualizar. Os comandos estão em [Atualizações e backups](./DEPLOY_GUIDE.md#_6
 | Problema | O que fazer |
 | :--- | :--- |
 | Nenhum código de acesso chega | Gere um no servidor: veja [Quando o e-mail está fora do ar](./DEPLOY_GUIDE.md#when-e-mail-is-down). |
-| Esqueceu a senha | Use **Esqueci a senha** na página de login. |
+| Esqueceu a senha | Use **Esqueci minha senha** na página de login. |
 | Uma integração parou | Abra a página do plugin e leia os jobs recentes. |
 | Um produto não aparece na loja | Confira se ele está ativo, e não como rascunho. |

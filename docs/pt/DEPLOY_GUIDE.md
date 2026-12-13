@@ -161,7 +161,7 @@ usam esse valor. Depois envie `https://yourstore.com/sitemap.xml` aos consoles d
 para vender no Google, ligue **Admin → Plugins → Google Merchant Center** (desligado por padrão) e adicione
 `https://yourstore.com/feeds/products.xml` lá.
 
-**Admin → Configurações → Permitir crawlers de IA** controla as regras de IA no `robots.txt` e se
+**Admin → Configurações → Permitir rastreadores de IA** controla as regras de IA no `robots.txt` e se
 o `llms.txt` é publicado. O `robots.txt` é um pedido: bots que o ignoram exigem um bloqueio no seu proxy
 ou CDN.
 

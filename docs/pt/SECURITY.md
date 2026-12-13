@@ -136,7 +136,7 @@ Todo plugin de terceiros executa dentro de um **sandbox WebAssembly do Extism** 
   limitados a 5 por admin a cada 15 minutos.
 - Dispositivos lembrados e links de redefinição são guardados apenas como hashes SHA-256. Uma redefinição de senha aumenta a
   versão do token do usuário, o que encerra as sessões e esquece os dispositivos.
-- O "Esqueci a senha" responde da mesma forma, quer o e-mail exista ou não.
+- O "Esqueci minha senha" responde da mesma forma, quer o e-mail exista ou não.
 - O log de auditoria registra que um código foi emitido, usado, e que um dispositivo foi lembrado ou revogado, nunca o
   código em si.
 

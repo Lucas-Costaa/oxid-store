@@ -109,6 +109,13 @@ body {
   padding-top: 28px !important;
 }
 
+/* Desktop: the title block covers the sidebar top, so start below it */
+@media (min-width: 960px) {
+  .VPSidebar {
+    padding-top: var(--vp-nav-height) !important;
+  }
+}
+
 .VPSidebarItem.level-0 > .item > .text {
   font-family: 'JetBrains Mono', monospace !important;
   font-size: 11px !important;

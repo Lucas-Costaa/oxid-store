@@ -108,7 +108,7 @@ Uma conta Google cujo e-mail o Google verificou é vinculada ao cliente existent
 e-mail; um e-mail novo cria um cliente (sem senha). Quando esse cliente tinha se cadastrado com uma
 senha e o e-mail nunca foi comprovado (sem login por código, redefinição de senha ou login com Google
 antes), a senha é removida e todas as sessões terminam no momento da vinculação: o cliente
-entra com o código por e-mail ou com o Google, ou define uma nova senha em "esqueci a senha". Veja
+entra com o código por e-mail ou com o Google, ou define uma nova senha em "Esqueci minha senha". Veja
 `SECURITY.md`.
 
 ### Pagamento, frete, checkout e pedidos {#payment-shipping-checkout-orders}
@@ -395,7 +395,7 @@ Você tem **duas formas** de publicar e atualizar uma storefront própria em uma
    `slug`, `name` e uma `version` SemVer são obrigatórios. A mesma versão com conteúdo diferente é recusada. As últimas 5 versões anteriores de cada tema podem ser restauradas em **Admin → Vitrine**. Um tema instalado antes dessa exigência continua funcionando, mas não está no histórico.
 3. Compacte a pasta `dist/` em um zip (precisa ter o `index.html` na raiz ou dentro de uma única pasta de nível superior, como `dist/index.html`).
 4. Abra **Admin → Vitrine** (`/admin/storefront`) e envie o arquivo `.zip`.
-5. A OxidStore o extrai em `storage/themes/` e o serve imediatamente em `/` — sem reiniciar, sem downtime, e as atualizações do core da OxidStore nunca o sobrescrevem. Você também pode clicar em **Restaurar padrão** a qualquer momento.
+5. A OxidStore o extrai em `storage/themes/` e o serve imediatamente em `/` — sem reiniciar, sem downtime, e as atualizações do core da OxidStore nunca o sobrescrevem. Você também pode clicar em **Voltar ao padrão** a qualquer momento.
 
 ### Opção B — Hospedar externamente via API headless (SSR: Next.js, Nuxt, Remix, mobile) {#option-b-—-host-externally-via-headless-api-ssr-next-js-nuxt-remix-mobile}
 1. Mantenha a OxidStore rodando em `https://api.yourstore.com` (servindo `/api/v1/*` e `/admin`).

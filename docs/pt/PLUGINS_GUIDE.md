@@ -510,4 +510,4 @@ manifest e plugin com ele.
 - A versão atual e as anteriores são mantidas (5 no total) e podem ser restauradas na aba **Versões**.
 - Em uma atualização ou rollback, as configurações atuais prevalecem; as configurações que só a versão de destino conhece voltam do snapshot dela. Um segredo é descartado se a versão de destino não o declara mais como segredo.
 - Uma mudança de tipo ou novos domínios, ou configurações obrigatórias vazias, desativam o plugin.
-- Os provedores nativos são listados no filtro de categoria **Nativos**.
+- Os provedores nativos são listados no filtro de categoria **Embutidos**.
