@@ -2,6 +2,12 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Fixed
+
+- Admin Settings: **Save** did nothing (the browser console said `An invalid form control ... is not focusable`), for example when saving the shipping origin ZIP, in stores with an installment rule starting at 1x. The hidden installment fields required 2 or more and blocked the whole form. They now accept 1x, are no longer part of the store form, and an invalid field in another tab opens that tab.
+
 ## 0.0.14-beta · 2026-12-13
 
 ### Fixed
