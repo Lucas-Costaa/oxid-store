@@ -41,6 +41,8 @@ Short list of what the code does not tell you. Setup, commands and conventions l
 - **Admin UI** uses the classes in `admin/src/styles/` (see the contributor guide); texts go through
   `admin/src/lib/i18n.ts` in all three languages.
 - A change that users or developers notice gets a line in `CHANGELOG.md` under `## Unreleased`.
+- Docs are published in Portuguese (`docs/pt/`) and English (`docs/*.md`, which the MCP server
+  reads). When you change an English doc, make the same change in `docs/pt/` in the same pull request.
 
 ## Checking your work
 
