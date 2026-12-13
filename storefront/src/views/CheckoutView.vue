@@ -308,7 +308,7 @@ async function submitCheckout() {
         customer_email: address.email || null,
         shipping_service_code: selectedShippingCode.value || undefined,
         shipping_plugin_slug: selectedShippingRate.value?.plugin_slug || undefined,
-        shipping_address: allDigital
+        shipping_address: allDigital.value
           ? { recipient_name: address.recipient_name }
           : {
           recipient_name: address.recipient_name,

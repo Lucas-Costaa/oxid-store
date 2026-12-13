@@ -4,6 +4,10 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Fixed
+
+- Bundled storefront: the checkout sent only the recipient name as the shipping address, so orders for physical products were saved **without street and ZIP code**, and stores with a shipping plugin refused them (`shipping_address.zip is required`). Present since 0.0.4-alpha. Check the address of open orders and ask the customer for it.
+
 ### Added
 
 - Buying without an account keeps working, and the orders can now be followed: once the customer proves the e-mail (password link, sign-in code or Google), the guest orders made with that address move to their account. **Forgot my password** creates the account for someone who only bought as a guest. Migration `m20250218_000370` adds an index.
