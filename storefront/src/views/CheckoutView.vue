@@ -782,7 +782,7 @@ async function copyPix() {
         <template v-else>
           <div class="divide-y divide-stone-100 max-h-72 overflow-y-auto pr-1">
             <div v-for="item in cart.items" :key="item.id" class="py-3 first:pt-0 flex items-center justify-between gap-3 text-sm">
-              <div class="flex items-center gap-3 min-w-0">
+              <router-link :to="`/p/${item.product_slug}`" class="flex items-center gap-3 min-w-0 hover:underline">
                 <div class="w-11 h-11 rounded-lg bg-stone-100 border border-stone-200/80 overflow-hidden shrink-0 flex items-center justify-center">
                   <img
                     v-if="item.image_url"
@@ -809,7 +809,7 @@ async function copyPix() {
                     {{ item.variant_title }} × {{ item.quantity }}
                   </div>
                 </div>
-              </div>
+              </router-link>
               <span class="font-mono font-medium text-stone-900 shrink-0 tabular-nums">
                 {{ formatCents(item.line_total_cents) }}
               </span>

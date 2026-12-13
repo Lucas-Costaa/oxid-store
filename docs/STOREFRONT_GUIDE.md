@@ -349,7 +349,7 @@ Off until the owner turns on `reviews_enabled` (in `GET /api/v1/storefront/setti
 | :--- | :--- |
 | `GET /api/v1/storefront/products/{slug}/reviews?page=&per_page=` | Public. `{ summary: { average, count, histogram: {"1".."5"} }, items: [{ id, rating, title, body, author, images: [url], owner_reply, created_at }], page, per_page, total }`. Approved reviews only, newest first. `author` is "Maria L.". |
 | `GET /api/v1/storefront/products/{slug}/reviews/eligibility` | Customer token. `{ enabled, eligible, reason, review }`. `reason`: `ok`, `not_purchased`, `already_reviewed` (then `review` is the customer's own, with its `status`), `disabled`. |
-| `POST /api/v1/storefront/products/{slug}/reviews` | Customer token. `{ "rating": 1-5, "title": "optional, max 120", "body": "10-2000 characters, plain text" }`. `403` without a purchase, `409` if already reviewed, `429` when limited. It starts as `pending`. |
+| `POST /api/v1/storefront/products/{slug}/reviews` | Customer token. `{ "rating": 1-5, "title": "optional, max 120", "body": "10-2000 characters, plain text" }`. `403` until a physical product is delivered (a digital one only has to be paid), `409` if already reviewed, `429` when limited. It starts as `pending`. |
 | `PATCH /api/v1/storefront/reviews/{id}` | Customer token, own review. Any of `rating`, `title`, `body`. Goes back to `pending`. |
 | `DELETE /api/v1/storefront/reviews/{id}` | Customer token, own review. |
 | `POST /api/v1/storefront/reviews/{id}/images` | Customer token, multipart field `file` (JPEG, PNG, WebP or GIF, up to 5 MB, 3 per review). Returns the review; it goes back to `pending`. |

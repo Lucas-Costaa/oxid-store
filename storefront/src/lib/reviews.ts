@@ -108,7 +108,7 @@ export function photoProblem(file: File): string {
 /** A friendly sentence for the write errors the server documents (403, 404, 409, 429). */
 export function reviewErrorText(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 403) return 'Só quem comprou este produto pode avaliar.'
+    if (err.status === 403) return 'Só quem recebeu este produto pode avaliar.'
     if (err.status === 404) return 'As avaliações estão desligadas nesta loja.'
     if (err.status === 409) return 'Você já avaliou este produto.'
     if (err.status === 429) return 'Muitas tentativas. Espere um pouco e tente de novo.'

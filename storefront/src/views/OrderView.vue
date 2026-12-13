@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  resolveMediaUrl,
   addToCart,
   customer,
   formatCents,
@@ -227,8 +228,18 @@ onBeforeUnmount(() => clearInterval(timer))
       </section>
 
       <section class="bg-white rounded-3xl border border-stone-200 p-6 space-y-2 text-sm">
-        <div v-for="item in order.items" :key="item.id" class="flex justify-between gap-3 text-stone-600">
-          <span>{{ item.title_snapshot }} <span class="text-xs font-mono text-stone-400">× {{ item.quantity }}</span></span>
+        <div v-for="item in order.items" :key="item.id" class="flex items-center justify-between gap-3 text-stone-600">
+          <component
+            :is="item.product_slug ? 'router-link' : 'div'"
+            :to="item.product_slug ? `/p/${item.product_slug}` : undefined"
+            class="flex items-center gap-3 min-w-0"
+            :class="item.product_slug ? 'hover:underline' : ''"
+          >
+            <span class="w-11 h-11 rounded-lg bg-stone-100 border border-stone-200 overflow-hidden shrink-0">
+              <img v-if="item.image_url" :src="resolveMediaUrl(item.image_url)" alt="" class="w-full h-full object-cover" />
+            </span>
+            <span>{{ item.title_snapshot }} <span class="text-xs font-mono text-stone-400">× {{ item.quantity }}</span></span>
+          </component>
           <span class="font-mono text-stone-900 tabular-nums">{{ formatCents(item.unit_price_cents * item.quantity) }}</span>
         </div>
         <div v-if="order.discount_cents > 0" class="flex justify-between text-emerald-700 pt-3 border-t border-stone-100">
