@@ -12,7 +12,6 @@ use crate::{
         auth::{AuthUser, OptionalAuthUser},
         checkout::{
             self, CheckoutInput, ListOrdersFilter, OrderDetail, PaginatedStorefrontOrders,
-            StorefrontOrderDetail,
         },
         downloads, installments,
         order_messages::{self, NewMessageInput},
@@ -38,7 +37,7 @@ pub(crate) async fn create_order(
     };
     let customer_id = user.map(|u| u.id);
     let order = checkout::checkout_from_cart(&ctx, input, customer_id, &actor).await?;
-    format::json(StorefrontOrderDetail::from(order))
+    format::json(checkout::storefront_detail(&ctx.db, order).await?)
 }
 
 pub(crate) async fn list_my_orders(
@@ -62,7 +61,7 @@ pub(crate) async fn get_my_order(
     if order.customer_id != Some(auth.user.id) && !auth.user.is_admin_panel_user() {
         return Err(Error::Unauthorized("cannot access this order".to_string()));
     }
-    format::json(StorefrontOrderDetail::from(order))
+    format::json(checkout::storefront_detail(&ctx.db, order).await?)
 }
 
 /// Pedido do próprio cliente. `404` para os demais, sem revelar que existem.
@@ -92,7 +91,7 @@ pub(crate) async fn pay_my_order(
     };
     let ip = rate_limit::customer_ip(peer, &headers);
     let order = checkout::resume_payment(&ctx, id, auth.user.email, input, ip).await?;
-    format::json(StorefrontOrderDetail::from(order))
+    format::json(checkout::storefront_detail(&ctx.db, order).await?)
 }
 
 pub(crate) async fn cancel_my_order(
@@ -102,7 +101,7 @@ pub(crate) async fn cancel_my_order(
 ) -> Result<Response> {
     own_order(&ctx, &auth, id).await?;
     let order = checkout::cancel_my_order(&ctx, id, &auth.audit_actor()).await?;
-    format::json(StorefrontOrderDetail::from(order))
+    format::json(checkout::storefront_detail(&ctx.db, order).await?)
 }
 
 /// The customer says the order arrived: a shipped order becomes delivered.
@@ -113,7 +112,7 @@ pub(crate) async fn confirm_my_receipt(
 ) -> Result<Response> {
     own_order(&ctx, &auth, id).await?;
     let order = checkout::confirm_receipt(&ctx, id, &auth.audit_actor()).await?;
-    format::json(StorefrontOrderDetail::from(order))
+    format::json(checkout::storefront_detail(&ctx.db, order).await?)
 }
 
 pub(crate) async fn list_my_messages(

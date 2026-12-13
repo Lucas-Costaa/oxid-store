@@ -14,13 +14,13 @@ SF=/api/v1/storefront
 set_status() { api PATCH "/api/v1/admin/orders/$1/status" "$(jq -nc --arg s "$2" '{status:$s}')"; }
 set_reviews() { api PUT /api/v1/admin/settings "$(jq -nc --argjson v "$1" '{reviews_enabled:$v}')"; }
 
-# buy EMAIL TOKEN [STATUS]: one order with $VARIANT_ID, then set to STATUS (default paid). Sets ORDER_ID.
+# buy EMAIL TOKEN [STATUS]: one order with $VARIANT_ID, then set to STATUS (default delivered). Sets ORDER_ID.
 buy() {
   mk_cart "$VARIANT_ID" 1 "$2" || return 1
   api_as "$2" POST $SF/checkout "$(checkout_body "$CART_ID" "$1" '{"payment_plugin_id":"pix-mock"}')"
   ORDER_ID="$(jqb '.id // empty')"
   [ -n "$ORDER_ID" ] || { echo "buy: HTTP $STATUS $BODY" >&2; return 1; }
-  [ "${3:-paid}" = pending_payment ] || set_status "$ORDER_ID" "${3:-paid}"
+  [ "${3:-delivered}" = pending_payment ] || set_status "$ORDER_ID" "${3:-delivered}"
 }
 review_body() { jq -nc --argjson r "$1" --arg b "$2" '{rating:$r,title:"Good",body:$b}'; }
 # upload TOKEN REVIEW_ID FILE: multipart upload as a customer.
@@ -82,7 +82,13 @@ api_as "$BUYER" POST "$SF/products/$SLUG/reviews" "$(review_body 5 "$GOOD")"
 expect_status "an order still waiting payment does not count: 403" 403
 set_status "$ORDER_ID" paid
 api_as "$BUYER" GET "$SF/products/$SLUG/reviews/eligibility"
-expect_jq "with a paid order the customer is eligible" '.eligible == true and .reason == "ok"'
+expect_jq "a paid physical product is not reviewable yet" '.eligible == false and .reason == "not_purchased"'
+set_status "$ORDER_ID" shipped
+api_as "$BUYER" POST "$SF/products/$SLUG/reviews" "$(review_body 5 "$GOOD")"
+expect_status "a shipped one is not either: 403" 403
+set_status "$ORDER_ID" delivered
+api_as "$BUYER" GET "$SF/products/$SLUG/reviews/eligibility"
+expect_jq "with a delivered order the customer is eligible" '.eligible == true and .reason == "ok"'
 
 api_as "$BUYER" POST "$SF/products/$SLUG/reviews" "$(review_body 6 "$GOOD")"
 expect_status "rating 6 is refused" 400

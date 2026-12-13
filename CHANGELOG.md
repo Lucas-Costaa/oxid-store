@@ -4,6 +4,14 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Changed
+
+- Reviews: a physical product can only be reviewed after the order is **delivered** (marked in the Admin, or confirmed by the customer). A digital product still only needs a paid order.
+
+### Added
+
+- Bundled storefront: the order page shows the photo of each item, and the items of the order page and of the checkout summary open the product. The storefront order endpoints return `product_slug` and `image_url` per item.
+
 ### Fixed
 
 - Bundled storefront: after signing out, or signing in with a second account, checkout answered "not found" because the browser kept the previous account's cart. The cart is now cleared on sign-out, and a cart of another account is copied to a new one.

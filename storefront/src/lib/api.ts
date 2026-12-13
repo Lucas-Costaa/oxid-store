@@ -195,6 +195,9 @@ export interface OrderItem {
   title_snapshot: string
   quantity: number
   unit_price_cents: number
+  /** Absent when the product is no longer on sale or has no photo. */
+  product_slug?: string | null
+  image_url?: string | null
 }
 
 export interface LicenseKeyView {

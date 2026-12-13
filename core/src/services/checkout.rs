@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::{
     models::{
         cart_items, carts, discounts as discounts_model, order_items, order_messages, orders,
-        product_variants, products, users,
+        product_images, product_variants, products, users,
     },
     plugins::{
         self,
@@ -347,6 +347,10 @@ pub struct StorefrontOrderItem {
     pub quantity: i32,
     pub unit_price_cents: i64,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
+    /// For the theme to show the photo and link to the product. `None` when the product is gone or
+    /// no longer on sale (the slug), or has no photo (the image). Filled by `storefront_detail`.
+    pub product_slug: Option<String>,
+    pub image_url: Option<String>,
 }
 
 impl From<order_items::Model> for StorefrontOrderItem {
@@ -360,8 +364,52 @@ impl From<order_items::Model> for StorefrontOrderItem {
             quantity: item.quantity,
             unit_price_cents: item.unit_price_cents,
             created_at: item.created_at,
+            product_slug: None,
+            image_url: None,
         }
     }
+}
+
+/// The customer view of an order, with the current photo and address of each product.
+pub async fn storefront_detail(
+    db: &DatabaseConnection,
+    order: OrderDetail,
+) -> Result<StorefrontOrderDetail> {
+    let mut detail = StorefrontOrderDetail::from(order);
+    let variants = product_variants::Entity::find()
+        .filter(product_variants::Column::Id.is_in(detail.items.iter().map(|i| i.variant_id)))
+        .all(db)
+        .await?;
+    let product_ids: Vec<Uuid> = variants.iter().map(|v| v.product_id).collect();
+    let slugs: HashMap<Uuid, String> = products::Entity::find()
+        .filter(products::Column::Id.is_in(product_ids.clone()))
+        .filter(products::Column::Status.eq("active"))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|p| (p.id, p.slug))
+        .collect();
+    let mut images: HashMap<Uuid, String> = HashMap::new();
+    for image in product_images::Entity::find()
+        .filter(product_images::Column::ProductId.is_in(product_ids))
+        .order_by_asc(product_images::Column::Position)
+        .all(db)
+        .await?
+    {
+        images.entry(image.product_id).or_insert(image.url);
+    }
+    for item in &mut detail.items {
+        let Some(variant) = variants.iter().find(|v| v.id == item.variant_id) else {
+            continue;
+        };
+        item.product_slug = slugs.get(&variant.product_id).cloned();
+        item.image_url = variant
+            .image_url
+            .clone()
+            .filter(|url| !url.trim().is_empty())
+            .or_else(|| images.get(&variant.product_id).cloned());
+    }
+    Ok(detail)
 }
 
 /// Projeção pública de pedido para o Storefront (nunca expõe `external_id` nem custos dos itens).
