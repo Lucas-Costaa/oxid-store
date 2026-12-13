@@ -348,6 +348,8 @@ server once. The plugin can offer both ways and the owner chooses.
 
 ## Later
 
+- [ ] Better media library: folders, tags, moving or deleting several files at once, filters by type
+  and date, and seeing where each file is used. Today it only searches by file name. Also through MCP.
 - [ ] Google Drive and other integration plugins.
 - [x] Google Merchant Center: built in, in Admin → Plugins, off until the owner turns it on.
 - [ ] Category tree with images.

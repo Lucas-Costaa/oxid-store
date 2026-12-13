@@ -348,6 +348,8 @@ uma vez. O plugin pode oferecer os dois modos e o dono escolhe.
 
 ## Depois {#later}
 
+- [ ] Biblioteca de mídia melhor: pastas, etiquetas, mover ou excluir vários arquivos de uma vez,
+  filtros por tipo e data, e ver onde cada arquivo é usado. Hoje só há busca pelo nome. Também pelo MCP.
 - [ ] Google Drive e outros plugins de integração.
 - [x] Google Merchant Center: nativo, em Admin → Plugins, desligado até o dono ligá-lo.
 - [ ] Árvore de categorias com imagens.
