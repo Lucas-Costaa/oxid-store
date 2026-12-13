@@ -13,6 +13,7 @@ use crate::services::{
     audit::{self, AuditActor},
     plugin_data,
 };
+use crate::plugins::outbound::{self, Egress};
 use crate::plugins::traits::{
     AddressLookup, OrderPaymentContext, PaymentIntent, PaymentProvider, ShippingItem, ShippingProvider,
     ShippingRate, StorageProvider, StoredObject, WebhookResult,
@@ -22,12 +23,6 @@ const WASM_EXEC_TIMEOUT_MS: u64 = 10_000;
 /// An AI provider can take much longer than other plugins to answer one chat turn.
 const WASM_AI_CHAT_TIMEOUT_MS: u64 = 120_000;
 const WASM_MAX_MEMORY_PAGES: u32 = 1024; // 64 MB max linear memory per plugin call
-const BLOCKED_METADATA_HOSTS: [&str; 4] = [
-    "169.254.169.254",
-    "metadata.google.internal",
-    "metadata.goog",
-    "100.100.100.200",
-];
 
 /// O que o núcleo libera a um plugin: armazenamento próprio e leituras. Quem monta isto é o
 /// núcleo, depois de conferir o que o manifest instalado pede em `capabilities`.
@@ -198,21 +193,21 @@ fn host_functions(data: &UserData<StorageState>) -> Vec<Function> {
 }
 
 /// Executa uma função exportada em um módulo Wasm/Extism dentro de `spawn_blocking`
-/// com sandbox HTTP restrito aos domínios declarados em `permissions`.
+/// com HTTP restrito aos hosts de `egress`, que também registra o que sai.
 pub(crate) async fn call_extism_json(
     wasm_path: PathBuf,
-    allowed_hosts: Vec<String>,
+    egress: Egress,
     function_name: String,
     payload: Value,
 ) -> Result<Value> {
-    call_extism_json_with_host(wasm_path, allowed_hosts, function_name, payload, None).await
+    call_extism_json_with_host(wasm_path, egress, function_name, payload, None).await
 }
 
 /// Igual a `call_extism_json`, mas libera o armazenamento próprio do plugin quando `storage` vem.
 /// Sem ele, as funções `store_*` nem existem para o módulo, e um plugin que as importe não carrega.
 pub(crate) async fn call_extism_json_with_host(
     wasm_path: PathBuf,
-    allowed_hosts: Vec<String>,
+    egress: Egress,
     function_name: String,
     payload: Value,
     storage: Option<HostAccess>,
@@ -228,7 +223,7 @@ pub(crate) async fn call_extism_json_with_host(
             writes: 0,
         })
     });
-    let functions = storage_data.as_ref().map(host_functions).unwrap_or_default();
+    let mut functions = storage_data.as_ref().map(host_functions).unwrap_or_default();
     let counted = storage_data.clone();
 
     let timeout_ms = if function_name == "chat" {
@@ -236,22 +231,13 @@ pub(crate) async fn call_extism_json_with_host(
     } else {
         WASM_EXEC_TIMEOUT_MS
     };
+    let http = outbound::state(egress, Duration::from_millis(timeout_ms));
+    functions.extend(outbound::host_functions(&http));
+    let called = function_name.clone();
     let output = tokio::task::spawn_blocking(move || {
-        let mut manifest = Manifest::new([Wasm::file(&wasm_path)])
+        let manifest = Manifest::new([Wasm::file(&wasm_path)])
             .with_timeout(Duration::from_millis(timeout_ms))
             .with_memory_max(WASM_MAX_MEMORY_PAGES);
-
-        if !allowed_hosts.is_empty() {
-            // Extism compara apenas o hostname (sem `:porta`); também bloqueamos hosts de metadata cloud (SSRF).
-            let normalized: Vec<String> = allowed_hosts
-                .into_iter()
-                .map(|h| h.split(':').next().unwrap_or(&h).trim().to_ascii_lowercase())
-                .filter(|h| !h.is_empty() && !BLOCKED_METADATA_HOSTS.contains(&h.as_str()))
-                .collect();
-            if !normalized.is_empty() {
-                manifest = manifest.with_allowed_hosts(normalized.into_iter());
-            }
-        }
 
         let mut plugin = Plugin::new(&manifest, functions, true)
             .map_err(|e| Error::string(&format!("failed to load wasm plugin: {e}")))?;
@@ -272,6 +258,8 @@ pub(crate) async fn call_extism_json_with_host(
     })
     .await
     .map_err(|e| Error::string(&format!("wasm plugin task panicked: {e}")))?;
+
+    outbound::flush(&http, &called).await;
 
     // Uma linha de auditoria por execução, não uma por gravação: um plugin que grava mil chaves
     // não enche o log, e ainda dá para ver quem mexeu e quantas vezes.
@@ -295,7 +283,7 @@ pub(crate) async fn call_extism_json_with_host(
 pub struct ExtismPaymentProvider {
     pub slug: String,
     pub wasm_path: PathBuf,
-    pub allowed_hosts: Vec<String>,
+    pub egress: Egress,
 }
 
 #[async_trait]
@@ -317,7 +305,7 @@ impl PaymentProvider for ExtismPaymentProvider {
 
         let out = call_extism_json(
             self.wasm_path.clone(),
-            self.allowed_hosts.clone(),
+            self.egress.clone(),
             "create_payment".to_string(),
             input,
         )
@@ -342,7 +330,7 @@ impl PaymentProvider for ExtismPaymentProvider {
 
         let out = call_extism_json(
             self.wasm_path.clone(),
-            self.allowed_hosts.clone(),
+            self.egress.clone(),
             "handle_webhook".to_string(),
             input,
         )
@@ -356,7 +344,7 @@ impl PaymentProvider for ExtismPaymentProvider {
 pub struct ExtismShippingProvider {
     pub slug: String,
     pub wasm_path: PathBuf,
-    pub allowed_hosts: Vec<String>,
+    pub egress: Egress,
 }
 
 #[async_trait]
@@ -381,7 +369,7 @@ impl ShippingProvider for ExtismShippingProvider {
 
         let out = call_extism_json(
             self.wasm_path.clone(),
-            self.allowed_hosts.clone(),
+            self.egress.clone(),
             "calculate_rates".to_string(),
             input,
         )
@@ -431,15 +419,55 @@ pub async fn missing_exports(
     .map_err(|e| Error::string(&format!("wasm inspection task panicked: {e}")))?
 }
 
+/// Chamada de teste da versão nova, antes de ela substituir a que está ligada. Só roda se o
+/// módulo exportar `self_test`. As funções do núcleo existem, mas respondem com erro: o teste não
+/// lê dados da loja nem do plugin. A rede segue `egress`.
+pub(crate) async fn self_test(
+    wasm: Vec<u8>,
+    host_functions: Vec<&'static str>,
+    egress: Egress,
+    input: Value,
+) -> Result<()> {
+    let input = input.to_string();
+    let timeout = Duration::from_millis(WASM_EXEC_TIMEOUT_MS);
+    let http = outbound::state(egress, timeout);
+    let mut functions = inspection_host_functions(&host_functions);
+    functions.extend(outbound::host_functions(&http));
+    let outcome = tokio::task::spawn_blocking(move || {
+        let manifest = Manifest::new([Wasm::data(wasm)])
+            .with_timeout(timeout)
+            .with_memory_max(WASM_MAX_MEMORY_PAGES);
+        let mut plugin = Plugin::new(&manifest, functions, true)
+            .map_err(|e| Error::BadRequest(format!("failed to load wasm plugin: {e}")))?;
+        if !plugin.function_exists("self_test") {
+            return Ok(());
+        }
+        let raw = plugin
+            .call::<&str, String>("self_test", &input)
+            .map_err(|e| Error::BadRequest(format!("self_test failed: {}", e.root_cause())))?;
+        let reply: Value = serde_json::from_str(&raw)
+            .map_err(|_| Error::BadRequest("self_test returned invalid JSON".into()))?;
+        if reply["ok"] == true {
+            return Ok(());
+        }
+        let reason = reply["error"].as_str().unwrap_or("self_test did not answer ok: true");
+        Err(Error::BadRequest(reason.chars().take(300).collect()))
+    })
+    .await
+    .map_err(|e| Error::string(&format!("wasm plugin task panicked: {e}")))?;
+    outbound::flush(&http, "self_test").await;
+    outcome
+}
+
 /// Consulta um plugin do tipo `address`. `None` significa código postal não encontrado.
 pub async fn lookup_address(
     wasm_path: PathBuf,
-    allowed_hosts: Vec<String>,
+    egress: Egress,
     zip: String,
     config: Value,
 ) -> Result<Option<AddressLookup>> {
     let input = json!({ "zip": zip, "config": config });
-    let out = call_extism_json(wasm_path, allowed_hosts, "lookup_address".to_string(), input).await?;
+    let out = call_extism_json(wasm_path, egress, "lookup_address".to_string(), input).await?;
 
     serde_json::from_value::<Option<AddressLookup>>(out)
         .map_err(|e| Error::string(&format!("invalid AddressLookup from wasm plugin: {e}")))
@@ -448,7 +476,7 @@ pub async fn lookup_address(
 pub struct ExtismStorageProvider {
     pub slug: String,
     pub wasm_path: PathBuf,
-    pub allowed_hosts: Vec<String>,
+    pub egress: Egress,
 }
 
 #[async_trait]
@@ -476,7 +504,7 @@ impl StorageProvider for ExtismStorageProvider {
 
         let out = call_extism_json(
             self.wasm_path.clone(),
-            self.allowed_hosts.clone(),
+            self.egress.clone(),
             "upload_object".to_string(),
             input,
         )
@@ -497,7 +525,7 @@ impl StorageProvider for ExtismStorageProvider {
 
         let _ = call_extism_json(
             self.wasm_path.clone(),
-            self.allowed_hosts.clone(),
+            self.egress.clone(),
             "delete_object".to_string(),
             input,
         )

@@ -8,6 +8,7 @@ import FeedbackBar from '../components/FeedbackBar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import IntegrationGrants from '../components/IntegrationGrants.vue'
 import PluginAccess from '../components/PluginAccess.vue'
+import PluginOutbound from '../components/PluginOutbound.vue'
 import PluginJobs from '../components/PluginJobs.vue'
 import PluginVersions from '../components/PluginVersions.vue'
 import PluginTestPanel from '../components/PluginTestPanel.vue'
@@ -162,6 +163,7 @@ onMounted(load)
         </div>
         <IntegrationGrants :manifest="plugin.manifest" />
         <PluginAccess :manifest="plugin.manifest" />
+        <PluginOutbound :key="`${plugin.slug}-outbound`" :slug="plugin.slug" />
         <PluginJobs v-if="plugin.plugin_type === 'integration'" :key="plugin.slug" :slug="plugin.slug" />
         <div v-if="plugin.required_exports.length > 0" class="ob-row" style="flex-wrap: wrap">
           <span class="label">{{ t('plugins.exports') }}</span>

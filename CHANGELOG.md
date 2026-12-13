@@ -2,6 +2,18 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+
+- Plugin outbound requests are logged by destination and size (never paths, headers or bodies), on the plugin's page, in `GET /api/v1/admin/plugins/{slug}/outbound` and in the MCP tool `list_plugin_outbound`. Kept for 90 days. Migration `m20250220_000390`.
+- A plugin may export `self_test`: the core calls it in a new version before it replaces the running one, and keeps the old one when it fails.
+
+### Changed
+
+- A plugin that reads store data reaches only the hosts the owner approved by turning it on, and cannot use host patterns such as `*.example.com`. Plugins already on keep their current hosts.
+- Plugin HTTP redirects are followed only to allowed hosts.
+
 ## 0.0.15-beta · 2026-12-13
 
 ### Fixed

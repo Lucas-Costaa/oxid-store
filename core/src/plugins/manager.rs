@@ -20,6 +20,7 @@ use crate::{
             AddressLookup, AiChatInput, AiMessage, AiRole, PaymentProvider, ShippingItem,
             ShippingProvider, ShippingRate, StorageProvider,
         },
+        outbound::{self, Egress},
         wasm_host::{self, ExtismPaymentProvider, ExtismShippingProvider, ExtismStorageProvider},
     },
     services::{
@@ -80,6 +81,72 @@ pub fn shipping_unavailable() -> Error {
         axum::http::StatusCode::SERVICE_UNAVAILABLE,
         loco_rs::controller::ErrorDetail::new("shipping_unavailable", SHIPPING_UNAVAILABLE_MESSAGE),
     )
+}
+
+/// Para onde o plugin instalado pode falar, a partir dos `hosts` que o tipo dele libera.
+pub(crate) async fn egress(
+    ctx: &AppContext,
+    model: &plugins_model::Model,
+    manifest: &PluginManifest,
+    hosts: Vec<String>,
+) -> Result<Egress> {
+    Egress::for_plugin(&ctx.db, model.id, &model.slug, manifest, hosts).await
+}
+
+/// Enquanto a versão nova não foi aprovada, ela só fala com o que a instalada já usava.
+pub(crate) async fn egress_before_approval(
+    ctx: &AppContext,
+    before: &plugins_model::Model,
+    next: &PluginManifest,
+    hosts: Vec<String>,
+) -> Result<Egress> {
+    let current = parse_manifest(before.manifest.clone())?;
+    let reads = !next.read_resources().is_empty();
+    let known = if reads || !current.read_resources().is_empty() {
+        outbound::approved_hosts(&ctx.db, before.id).await?
+    } else {
+        let config = crypto::decrypt_config(&before.config_encrypted)?;
+        storage_allowed_hosts(&current, &config)
+    };
+    Ok(Egress::new(ctx.db.clone(), &before.slug, outbound::keep_only(hosts, &known), reads))
+}
+
+/// Chama `self_test` na versão nova. Se falhar, nada muda e a que está ligada continua.
+async fn test_new_version(
+    ctx: &AppContext,
+    before: &plugins_model::Model,
+    next: &PluginManifest,
+    wasm: &[u8],
+    config: &Value,
+    actor: &AuditActor,
+) -> Result<()> {
+    let hosts = storage_allowed_hosts(next, config);
+    let egress = egress_before_approval(ctx, before, next, hosts).await?;
+    let outcome = wasm_host::self_test(
+        wasm.to_vec(),
+        next.host_function_names(),
+        egress,
+        json!({ "config": config }),
+    )
+    .await;
+    let Err(err) = outcome else { return Ok(()) };
+    audit::record(
+        &ctx.db,
+        actor,
+        "plugin.self_test_failed",
+        "plugin",
+        before.slug.clone(),
+        json!({ "version": next.version, "running_version": before.version }),
+    )
+    .await?;
+    let reason = match &err {
+        Error::BadRequest(message) => message.clone(),
+        _ => "the test could not run".to_string(),
+    };
+    Err(Error::BadRequest(format!(
+        "version {} was not installed, {} keeps running: {reason}",
+        next.version, before.version
+    )))
 }
 
 pub fn plugins_base_path(ctx: &AppContext) -> PathBuf {
@@ -296,6 +363,16 @@ pub async fn install_plugin_package(
         }
     };
 
+    if let Some(before) = existing
+        .as_ref()
+        .filter(|m| m.is_active && m.version != next.version)
+    {
+        // Sem os campos obrigatórios não há o que testar; o plugin será desligado de todo modo.
+        if next.missing_required(&config).is_empty() {
+            test_new_version(ctx, before, &next, &pkg.wasm_bytes, &config, actor).await?;
+        }
+    }
+
     let view = data_migration::apply_with_data(ctx, existing, &next, &pkg.wasm_bytes, config, false, actor).await?;
     let after_meta = json!({
         "name": view.name,
@@ -483,7 +560,7 @@ pub async fn test_plugin(ctx: &AppContext, slug: &str, mut input: Value) -> Resu
     } else if model.plugin_type == "ai" {
         input = ai_test_message()?;
     }
-    let allowed_hosts = storage_allowed_hosts(&manifest, &config);
+    let egress = egress(ctx, &model, &manifest, storage_allowed_hosts(&manifest, &config)).await?;
     input
         .as_object_mut()
         .ok_or_else(|| Error::BadRequest("test input must be a JSON object".to_string()))?
@@ -492,7 +569,7 @@ pub async fn test_plugin(ctx: &AppContext, slug: &str, mut input: Value) -> Resu
     let started = std::time::Instant::now();
     let outcome = wasm_host::call_extism_json(
         plugins_base_path(ctx).join(&model.slug).join("plugin.wasm"),
-        allowed_hosts,
+        egress,
         function.to_string(),
         input,
     )
@@ -599,6 +676,12 @@ pub async fn toggle_plugin(
     if is_active {
         let view = to_plugin_view(model.clone())?;
         require_complete(&view.missing_config)?;
+    }
+
+    // Ligar é a aprovação dos hosts que o manifest instalado pede.
+    if is_active {
+        let manifest = parse_manifest(model.manifest.clone())?;
+        outbound::approve_hosts(&ctx.db, model.id, &manifest.permissions).await?;
     }
 
     let was_active = model.is_active;
@@ -865,10 +948,11 @@ pub async fn resolve_payment_provider(
     let config = crypto::decrypt_config(&model.config_encrypted)?;
     let wasm_path = plugins_base_path(ctx).join(&model.slug).join("plugin.wasm");
 
+    let egress = egress(ctx, &model, &manifest, manifest.permissions.clone()).await?;
     let provider = ExtismPaymentProvider {
         slug: model.slug.clone(),
         wasm_path,
-        allowed_hosts: manifest.permissions,
+        egress,
     };
 
     Ok((Box::new(provider), model.slug, config))
@@ -930,7 +1014,7 @@ async fn quote_one_shipping_plugin(
     let provider = ExtismShippingProvider {
         slug: model.slug.clone(),
         wasm_path,
-        allowed_hosts: manifest.permissions,
+        egress: egress(ctx, model, &manifest, manifest.permissions.clone()).await?,
     };
 
     provider
@@ -1037,7 +1121,8 @@ pub async fn lookup_address(ctx: &AppContext, zip: &str) -> Result<AddressLookup
     let wasm_path = plugins_base_path(ctx).join(&model.slug).join("plugin.wasm");
 
     // Rota pública: o detalhe da falha fica no log, não na resposta.
-    wasm_host::lookup_address(wasm_path, manifest.permissions, zip.to_string(), config)
+    let egress = egress(ctx, &model, &manifest, manifest.permissions.clone()).await?;
+    wasm_host::lookup_address(wasm_path, egress, zip.to_string(), config)
         .await
         .map_err(|e| {
             tracing::warn!(plugin = %model.slug, error = %e, "address lookup failed");
@@ -1074,7 +1159,7 @@ pub async fn send_with_email_plugin(
 ) -> Result<()> {
     let manifest = parse_manifest(model.manifest.clone())?;
     let config = crypto::decrypt_config(&model.config_encrypted)?;
-    let allowed_hosts = storage_allowed_hosts(&manifest, &config);
+    let egress = egress(ctx, model, &manifest, storage_allowed_hosts(&manifest, &config)).await?;
     message["config"] = config;
     // A plugin has no clock, and a signed request (Amazon SES) needs the time.
     let now = chrono::Utc::now();
@@ -1082,7 +1167,7 @@ pub async fn send_with_email_plugin(
     message["date_stamp"] = Value::String(now.format("%Y%m%d").to_string());
     let output = wasm_host::call_extism_json(
         plugins_base_path(ctx).join(&model.slug).join("plugin.wasm"),
-        allowed_hosts,
+        egress,
         "send_email".to_string(),
         message,
     )
@@ -1142,11 +1227,12 @@ pub async fn resolve_active_storage_provider(
         let wasm_path = plugins_base_path(ctx).join(&model.slug).join("plugin.wasm");
         let allowed_hosts = storage_allowed_hosts(&manifest, &config);
 
+        let egress = egress(ctx, &model, &manifest, allowed_hosts).await?;
         return Ok((
             Box::new(ExtismStorageProvider {
                 slug: model.slug.clone(),
                 wasm_path,
-                allowed_hosts,
+                egress,
             }),
             model.slug,
             config,
@@ -1189,11 +1275,12 @@ pub async fn resolve_storage_provider_by_slug(
     let wasm_path = plugins_base_path(ctx).join(&model.slug).join("plugin.wasm");
     let allowed_hosts = storage_allowed_hosts(&manifest, &config);
 
+    let egress = egress(ctx, &model, &manifest, allowed_hosts).await?;
     Ok((
         Box::new(ExtismStorageProvider {
             slug: model.slug,
             wasm_path,
-            allowed_hosts,
+            egress,
         }),
         config,
     ))

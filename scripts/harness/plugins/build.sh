@@ -14,7 +14,11 @@ command -v docker >/dev/null || { echo "build.sh: docker not found" >&2; exit 2;
 # package-name:example-dir:manifest-file
 for spec in harness-payment:plugin-harness-payment:manifest.json \
             harness-payment-installments:plugin-harness-payment:manifest.installments.json \
-            harness-shipping:plugin-harness-shipping:manifest.json; do
+            harness-shipping:plugin-harness-shipping:manifest.json \
+            harness-outbound:plugin-harness-outbound:manifest.json \
+            harness-outbound-v2:plugin-harness-outbound:manifest.v2.json \
+            harness-outbound-v3:plugin-harness-outbound:manifest.v3.json \
+            harness-outbound-wildcard:plugin-harness-outbound:manifest.wildcard.json; do
   IFS=: read -r name example manifest <<<"$spec"
   dir="$ROOT/examples/$example"
   crate="${example//-/_}"

@@ -1,0 +1,34 @@
+{
+  "slug": "harness-outbound",
+  "name": "Harness Outbound",
+  "version": "0.3.0",
+  "author": "OxidStore",
+  "type": "integration",
+  "category": "other",
+  "description": "Calls the address a webhook gives it. For the development harness only.",
+  "min_oxidstore_version": "0.0.3-alpha",
+  "permissions": [
+    "127.0.0.1",
+    "localhost"
+  ],
+  "integration": {
+    "webhooks": true
+  },
+  "capabilities": {
+    "read": [
+      "carts"
+    ]
+  },
+  "config_schema": [
+    {
+      "key": "fail_self_test",
+      "label": "Fail the self test",
+      "type": "select",
+      "default": "no",
+      "options": [
+        "no",
+        "yes"
+      ]
+    }
+  ]
+}

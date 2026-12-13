@@ -134,14 +134,14 @@ o core executa por eles, e o dono da loja aprova cada uma ao instalar ou atualiz
   o plugin e regras escritas sobre onde e como um plugin pode adicionar coisas ao Admin.
 - [x] Atualizações seguras de plugins: `data_version` e `migrate(from, to)` com uma cópia dos dados antes, rollback
   automático de dados e arquivos se falhar, e uma confirmação ao voltar para um formato de dados mais antigo.
-- [ ] Uma chamada de teste da nova versão antes de ela substituir a que está em execução.
+- [x] Uma chamada de teste da nova versão antes de ela substituir a que está em execução (o export opcional `self_test`).
 - [x] Tela de aprovação que lista `storage`, `read`, dados de pedidos e painéis do Admin em linguagem simples,
   marca o que é novo em uma atualização e avisa quando um plugin lê dados de clientes e pode contatar um
   host externo. Mais um guia para autores (peça o mínimo, amplie primeiro, remova depois).
 - [x] Plugin de exemplo `abandoned-carts` (`oxid-store-plugin-abandoned-carts`): encontra carrinhos parados, mantém uma
   fila de trabalho, deixa um CRM puxá-la e a limpa quando o cliente é excluído. O envio a um CRM por conta
   própria espera o log de requisições de saída abaixo.
-- [ ] Dados saindo da loja: requisições de saída registradas por destino e tamanho, e uma regra de que um
+- [x] Dados saindo da loja: requisições de saída registradas por destino e tamanho, e uma regra de que um
   plugin com `read` só pode alcançar hosts aprovados pelo dono. Um registro de plugins revisado e assinado
   vem depois, como uma camada extra e não como a única defesa.
 

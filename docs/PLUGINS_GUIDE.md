@@ -423,6 +423,36 @@ Rules the core applies, not the plugin:
 Read access plus an external host in `permissions` lets a plugin send this data out. The owner sees
 both grants together, so approve them only for a plugin you trust.
 
+## Outbound Requests
+
+The core makes every HTTP request a plugin asks for (the usual `http::request` of the PDK; nothing
+changes in your code) and applies these rules:
+
+- Only hosts in `permissions` (and, for `storage`, `email` and `ai` plugins, the host of
+  `config.endpoint`). Cloud metadata addresses are always refused.
+- A redirect is followed only to an allowed host. A `307` or `308` of a request with a body is not
+  followed: your plugin receives that response.
+- A plugin with `capabilities.read` reaches only hosts the owner approved. Turning the plugin on
+  approves the hosts in its manifest, and an update that adds a host turns it off until the owner
+  turns it on again. Such a plugin must name each host: patterns like `*.example.com` are refused.
+- Each request is logged with host, port, method, function, sizes, HTTP status and whether it was
+  sent, blocked or failed. Paths, query strings, headers and bodies are never logged. The owner sees
+  it on the plugin's page, in `GET /api/v1/admin/plugins/{slug}/outbound` and in the MCP tool
+  `list_plugin_outbound`. Entries are kept for 90 days.
+
+### Testing a new version before it replaces the running one (`self_test`)
+
+Export `self_test` to check yourself before an update takes over. When the plugin is on and its
+required settings are filled, the core calls it in the new package, before writing anything, with
+`{"config": {...}}`. Answer `{"ok": true}`. Any other answer (`{"ok": false, "error": "..."}`), an
+error or a timeout (10 seconds) refuses the update and the running version stays.
+
+- Do not charge, send or create anything: use a read-only call, such as checking the API key.
+- Store data and plugin storage are not available: `store_*` and `read_*` answer with an error.
+- The network reaches only hosts the running version already uses. A host that the update adds is not
+  approved yet, so do not call it here.
+- A plugin without `self_test` is checked only for the functions it must export, as before.
+
 ## Writing a Plugin the Owner Can Trust
 
 The owner approves your plugin from a review screen. It lists, in plain words, what the plugin can

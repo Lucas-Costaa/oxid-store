@@ -427,6 +427,36 @@ Acesso de leitura mais um host externo em `permissions` permite que um plugin en
 fora. O dono da loja vê as duas permissões juntas, então aprove-as somente para um plugin em que você
 confia.
 
+## Requisições de saída {#outbound-requests}
+
+O núcleo faz toda requisição HTTP que o plugin pede (o `http::request` normal do PDK; nada muda no
+seu código) e aplica estas regras:
+
+- Só os hosts de `permissions` (e, em plugins `storage`, `email` e `ai`, o host de
+  `config.endpoint`). Endereços de metadata de nuvem são sempre recusados.
+- Um redirecionamento só é seguido para um host liberado. Um `307` ou `308` de uma requisição com
+  corpo não é seguido: o plugin recebe essa resposta.
+- Um plugin com `capabilities.read` só alcança hosts que o dono aprovou. Ligar o plugin aprova os
+  hosts do manifest, e uma atualização que acrescenta um host o desliga até o dono ligar de novo.
+  Esse plugin precisa escrever cada host: padrões como `*.example.com` são recusados.
+- Cada requisição é registrada com host, porta, método, função, tamanhos, status HTTP e se foi
+  enviada, bloqueada ou falhou. Caminho, query, cabeçalhos e corpo nunca são registrados. O dono vê
+  isso na página do plugin, em `GET /api/v1/admin/plugins/{slug}/outbound` e na ferramenta MCP
+  `list_plugin_outbound`. Os registros ficam por 90 dias.
+
+### Testando a versão nova antes de ela substituir a atual (`self_test`) {#testing-a-new-version-self-test}
+
+Exporte `self_test` para se conferir antes de a atualização assumir. Com o plugin ligado e os campos
+obrigatórios preenchidos, o núcleo o chama no pacote novo, antes de gravar qualquer coisa, com
+`{"config": {...}}`. Responda `{"ok": true}`. Qualquer outra resposta (`{"ok": false, "error": "..."}`),
+um erro ou o tempo limite (10 segundos) recusa a atualização, e a versão em uso continua.
+
+- Não cobre, envie nem crie nada: use uma chamada só de leitura, como conferir a chave da API.
+- Dados da loja e armazenamento do plugin não estão disponíveis: `store_*` e `read_*` respondem com erro.
+- A rede só alcança hosts que a versão em uso já usa. Um host acrescentado pela atualização ainda não
+  foi aprovado, então não o chame aqui.
+- Um plugin sem `self_test` é conferido apenas pelas funções que precisa exportar, como antes.
+
 ## Escrevendo um plugin em que o dono da loja possa confiar {#writing-a-plugin-the-owner-can-trust}
 
 O dono da loja aprova seu plugin em uma tela de revisão. Ela lista, em linguagem simples, o que o plugin

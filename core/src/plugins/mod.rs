@@ -3,6 +3,7 @@ pub mod data_migration;
 pub mod local_storage;
 pub mod manager;
 pub mod manifest;
+pub mod outbound;
 pub mod pix_mock;
 pub mod refunds;
 pub mod traits;

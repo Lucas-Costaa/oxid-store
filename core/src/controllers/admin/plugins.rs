@@ -6,7 +6,7 @@ use crate::{
     controllers::upload,
     plugins::{
         manager::{self, TogglePluginInput},
-        versions,
+        outbound, versions,
     },
     services::auth::{AuthAdmin, AuthAdminOnly},
 };
@@ -77,6 +77,15 @@ pub(crate) async fn list_versions(
     Path(slug): Path<String>,
 ) -> Result<Response> {
     format::json(versions::list(&ctx, &slug).await?)
+}
+
+pub(crate) async fn outbound_report(
+    _admin: AuthAdmin,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    manager::find_plugin(&ctx, &slug).await?;
+    format::json(outbound::report(&ctx.db, &slug).await?)
 }
 
 /// Query of the activate-version call.

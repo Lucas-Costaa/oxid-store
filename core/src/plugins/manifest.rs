@@ -494,6 +494,20 @@ pub fn required_exports(plugin_type: &str) -> &'static [&'static str] {
     }
 }
 
+/// Quem lê dados da loja diz cada host: o lojista não tem como aprovar um curinga.
+fn check_read_hosts(manifest: &PluginManifest) -> Result<()> {
+    let wildcard = manifest
+        .permissions
+        .iter()
+        .find(|h| h.contains(['*', '?', '[']));
+    match wildcard {
+        Some(host) if !manifest.read_resources().is_empty() => Err(Error::BadRequest(format!(
+            "a plugin with capabilities.read must name each host, '{host}' is a pattern"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 /// `supports_installments` only makes sense for a payment plugin that takes cards.
 fn check_supports_installments(manifest: &PluginManifest) -> Result<()> {
     if manifest.supports_installments
@@ -643,6 +657,7 @@ pub fn parse_plugin_zip(bytes: Vec<u8>) -> Result<ExtractedPluginPackage> {
         if let Some(capabilities) = &manifest.capabilities {
             capabilities.validate()?;
         }
+        check_read_hosts(&manifest)?;
         if !(1..=MAX_DATA_VERSION).contains(&manifest.data_version) {
             return Err(Error::BadRequest(format!(
                 "data_version must be between 1 and {MAX_DATA_VERSION}"
@@ -843,6 +858,17 @@ mod tests {
         assert!(spec.validate().is_err());
         let ok = CapabilitySpec { read: vec!["carts".into()], ..Default::default() };
         assert!(ok.validate().is_ok());
+    }
+
+    #[test]
+    fn read_refuses_host_patterns() {
+        let mut m = integration_with(json!({ "read": ["carts"] }));
+        m.permissions = vec!["api.example.com".into()];
+        assert!(check_read_hosts(&m).is_ok());
+        m.permissions.push("*.example.com".into());
+        assert!(check_read_hosts(&m).is_err());
+        m.capabilities = None;
+        assert!(check_read_hosts(&m).is_ok());
     }
 
     #[test]
