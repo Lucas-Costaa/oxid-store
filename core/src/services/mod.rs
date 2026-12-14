@@ -47,6 +47,7 @@ pub mod seo;
 pub mod storage;
 pub mod subscriptions;
 pub mod installments;
+pub mod invoices;
 pub mod store_settings;
 pub mod team;
 pub mod themes;

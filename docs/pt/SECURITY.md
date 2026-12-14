@@ -102,6 +102,10 @@ Todo plugin de terceiros executa dentro de um **sandbox WebAssembly do Extism** 
   chamada e registra o plugin como autor no log de auditoria.
 - Nenhuma ação movimenta dinheiro nem aprova uma devolução.
 - `order_details` compartilha e-mail e endereço do cliente com o plugin, que pode enviá-los aos
+- `invoice_data` compartilha também o CPF ou CNPJ. É aprovado à parte e limita o plugin aos hosts exatos
+  que o dono aprovou. O endereço de `oauth_callback` é público: o plugin confere o `state`. Chaves de
+  armazenamento do plugin que começam com `secret:` são cifradas no banco.
+
   domínios em `permissions`. Instale apenas plugins em que você confia e cite-os na sua política de privacidade.
 - O endereço do webhook de entrada é público; o plugin precisa verificar quem enviou.
 

@@ -95,7 +95,7 @@ impl Egress {
         manifest: &PluginManifest,
         hosts: Vec<String>,
     ) -> Result<Self> {
-        let reads = !manifest.read_resources().is_empty();
+        let reads = manifest.reads_store_data();
         let hosts = if reads {
             keep_only(hosts, &approved_hosts(db, plugin_id).await?)
         } else {

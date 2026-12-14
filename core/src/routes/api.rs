@@ -217,6 +217,10 @@ fn plugin_webhooks() -> Routes {
     Routes::new()
         .prefix("/api/v1/webhooks/plugins")
         .add("/{slug}", post(handlers::handle_plugin_webhook))
+        .add(
+            "/{slug}",
+            get(handlers::handle_oauth_callback).layer(from_fn(rate_limit::social_callback)),
+        )
 }
 
 fn admin_status() -> Routes {
@@ -414,6 +418,7 @@ fn admin_orders() -> Routes {
         .add("/orders/counts", get(handlers::counts))
         .add("/orders/{id}", get(handlers::get_one))
         .add("/orders/{id}", patch(handlers::update))
+        .add("/orders/{id}/invoice", put(handlers::record_invoice))
         .add("/orders/{id}/status", patch(handlers::update_status))
         .add("/orders/{id}/downloads", get(handlers::list_downloads))
         .add("/orders/{id}/downloads/send", post(handlers::resend_downloads))

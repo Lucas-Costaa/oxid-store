@@ -73,6 +73,15 @@ atingi-lo.
    conta dele.
 3. Responda às dúvidas em **Mensagens**.
 
+### Notas fiscais (NF-e) {#invoices}
+
+A loja não emite notas: quem emite é o seu ERP. Para conectar um, instale o plugin dele e aprove o
+acesso aos dados de nota fiscal, que incluem o CPF ou CNPJ do cliente, e ligue **Configurações →
+Checkout → Pedir CPF/CNPJ em todo checkout**. Cite o ERP na política de privacidade. A nota aparece
+no pedido no Admin e na página do pedido do cliente, que recebe um e-mail quando ela é autorizada.
+Você também pode registrar ou corrigir uma nota à mão no pedido. Quando o cliente apaga a conta, os
+links do DANFE e do XML são removidos; número e chave ficam como registro fiscal.
+
 ### Avaliações {#reviews}
 
 Abra **Avaliações** e ative **Aceitar avaliações de clientes** (começa desligado). Só um cliente logado

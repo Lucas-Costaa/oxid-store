@@ -268,7 +268,8 @@ Exemplo: [`examples/plugin-hello-integration/`](https://github.com/oxid-store/ox
     "webhooks": true,
     "schedule_minutes": 30,
     "actions": ["upsert_shipment", "update_return"],
-    "order_details": true
+    "order_details": true,
+    "invoice_data": false
   }
 }
 ```
@@ -280,6 +281,8 @@ Exemplo: [`examples/plugin-hello-integration/`](https://github.com/oxid-store/ox
 | `schedule_minutes` | Chama `on_schedule` nesse intervalo (5 a 10080). |
 | `actions` | As únicas ações que o plugin pode devolver. |
 | `order_details` | Adiciona o pedido, com e-mail do cliente e endereço de entrega, aos eventos sobre um pedido. |
+| `invoice_data` | Adiciona `invoice_data` aos eventos sobre um pedido: tudo o que uma nota fiscal precisa, inclusive o CPF ou CNPJ. É uma permissão separada. |
+| `oauth_callback` | O endereço do webhook também responde `GET`, para a volta de uma autorização OAuth. Exige `webhooks`. |
 
 Exporte uma função para cada recurso que você declarar. O dono da loja revisa eventos, ações e acesso a
 dados na instalação, e de novo quando uma atualização pede mais.
@@ -306,10 +309,45 @@ Ações (no máximo 50 por chamada; cada uma é validada e gravada no log de aud
 | `update_return` | `return_id`, `return_code?`, `return_url?`, `status?` | Adiciona dados de logística reversa. O único status que um plugin pode definir é `received`. |
 | `set_order_external_id` | `order_id`, `external_id` | Guarda o id do pedido no seu sistema. |
 | `set_variant_stock` | `sku`, `stock_quantity` | Define o estoque físico. |
+| `record_invoice` | `order_id`, `status`, `number?`, `series?`, `access_key?`, `danfe_url?`, `xml_url?` | Grava a nota fiscal do pedido (veja abaixo). |
 
 Não existe ação que movimente dinheiro, aprove uma devolução ou altere preços. Uma ação recusada é
 registrada em log e exibida junto com o evento na página do plugin no Admin. Cada chamada tem os mesmos
 limites de tempo e memória que todo plugin (10 segundos, 64 MB).
+
+#### Notas fiscais (`invoice_data` e `record_invoice`)
+
+A loja nunca emite notas fiscais. O plugin leva o pedido ao ERP e grava a nota de volta. Com
+`invoice_data`, um evento sobre um pedido traz:
+
+```json
+{
+  "invoice_data": {
+    "order_id": "…", "order_number": "OX-…", "status": "paid", "created_at": "…", "currency": "BRL",
+    "customer": { "name": "…", "email": "…", "document": "52998224725" },
+    "shipping_address": { "recipient_name": "…", "phone": "…", "street": "…", "number": "…",
+      "complement": "…", "neighborhood": "…", "city": "…", "state": "…", "zip": "…", "country": "…" },
+    "payment_method": "pix", "installments": 1, "installment_fee_cents": 0,
+    "subtotal_cents": 9980, "shipping_cents": 1500, "discount_cents": 0, "total_cents": 11480,
+    "items": [{ "sku": "…", "title": "…", "quantity": 2, "unit_price_cents": 4990,
+      "ncm": "61091000", "gtin": "7891234567895", "digital": false }],
+    "invoice": null
+  }
+}
+```
+
+- `document` é `null` quando o pedido não tem documento. Ligue **Pedir CPF/CNPJ em todo checkout** nas configurações.
+- Um plugin que já foi aprovado só com `order_details` continua sem o documento: a atualização que pede `invoice_data` fica desligada até o dono aprovar.
+- Um plugin com `invoice_data` só alcança os hosts que o dono aprovou, e não pode usar padrões como `*.example.com`.
+- `record_invoice`: `status` é `pending`, `authorized`, `rejected` ou `canceled`. `authorized` exige `number` e `access_key` (44 caracteres). Os links precisam ser `https://`. Um campo omitido mantém o valor salvo e um texto vazio o apaga; um `number` ou `access_key` diferente é outra nota e começa em branco. Repetir os mesmos dados não muda nada. Uma nota autorizada ou cancelada não volta a pendente. O cliente vê a nota e recebe um e-mail quando ela é autorizada.
+
+#### Autorização OAuth (`oauth_callback`)
+
+Cadastre `https://SUA-LOJA/api/v1/webhooks/plugins/{slug}` como URL de redirecionamento no serviço.
+A volta do navegador chega em `on_webhook` com `"method": "GET"` e os parâmetros em `query`
+(chamadas normais chegam com `"method": "POST"`). O endereço é público: **confira o `state`** contra
+um valor que só o dono conhece, antes de trocar o código. Ações devolvidas a um `GET` são ignoradas.
+Guarde os tokens em chaves de armazenamento que começam com `secret:`: elas são cifradas no banco.
 
 ## 3. Compilando o plugin de exemplo (Rust + Docker) {#_3-compiling-the-example-plugin-rust-docker}
 

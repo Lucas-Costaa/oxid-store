@@ -1,0 +1,23 @@
+{
+  "slug": "harness-erp",
+  "name": "Harness ERP",
+  "version": "0.2.0",
+  "author": "OxidStore",
+  "type": "integration",
+  "category": "fiscal",
+  "description": "A fake ERP that records invoices. For the development harness only.",
+  "permissions": [],
+  "integration": {
+    "events": ["order.paid", "invoice.updated"],
+    "webhooks": true,
+    "actions": ["record_invoice", "set_order_external_id"],
+    "order_details": true,
+    "invoice_data": true,
+    "oauth_callback": true
+  },
+  "capabilities": { "storage": { "max_kb": 512 } },
+  "config_schema": [
+    { "key": "auto_authorize", "label": "Authorize on payment", "type": "select", "default": "no", "options": ["no", "yes"] },
+    { "key": "oauth_state", "label": "OAuth state", "type": "password" }
+  ]
+}

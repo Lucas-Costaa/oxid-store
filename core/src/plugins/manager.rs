@@ -101,8 +101,8 @@ pub(crate) async fn egress_before_approval(
     hosts: Vec<String>,
 ) -> Result<Egress> {
     let current = parse_manifest(before.manifest.clone())?;
-    let reads = !next.read_resources().is_empty();
-    let known = if reads || !current.read_resources().is_empty() {
+    let reads = next.reads_store_data();
+    let known = if reads || current.reads_store_data() {
         outbound::approved_hosts(&ctx.db, before.id).await?
     } else {
         let config = crypto::decrypt_config(&before.config_encrypted)?;
@@ -812,6 +812,10 @@ pub(crate) fn mock_payments_enabled() -> bool {
 
 /// Lista todos os métodos de pagamento ativos (nativo `pix-mock` + plugins Wasm `payment`).
 pub async fn list_active_payment_methods(ctx: &AppContext) -> Result<Vec<PublicPaymentMethod>> {
+    // The store setting asks for the document with any way to pay.
+    let store_wants_document = crate::services::store_settings::get_settings(ctx)
+        .await?
+        .require_customer_document;
     let mut methods = Vec::new();
     if mock_payments_enabled() {
         methods.push(PublicPaymentMethod {
@@ -819,7 +823,7 @@ pub async fn list_active_payment_methods(ctx: &AppContext) -> Result<Vec<PublicP
             name: "Pix (Mock)".to_string(),
             is_native: true,
             methods: Vec::new(),
-            requires_document: false,
+            requires_document: store_wants_document,
             card_form: false,
             supports_installments: false,
         });
@@ -846,7 +850,7 @@ pub async fn list_active_payment_methods(ctx: &AppContext) -> Result<Vec<PublicP
             is_native: false,
             methods: manifest.as_ref().map(|m| m.payment_methods.clone()).unwrap_or_default(),
             supports_installments: manifest.as_ref().is_some_and(PluginManifest::offers_installments),
-            requires_document: manifest.is_some_and(|m| m.requires_document),
+            requires_document: store_wants_document || manifest.is_some_and(|m| m.requires_document),
             card_form,
         });
     }

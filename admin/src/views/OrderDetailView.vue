@@ -9,6 +9,7 @@ import FeedbackBar from '../components/FeedbackBar.vue'
 import OrderMessages from '../components/OrderMessages.vue'
 import OrderAfterSales from '../components/OrderAfterSales.vue'
 import OrderDownloads from '../components/OrderDownloads.vue'
+import OrderInvoice from '../components/OrderInvoice.vue'
 import EntityAuditHistory from '../components/EntityAuditHistory.vue'
 
 const route = useRoute()
@@ -73,6 +74,12 @@ async function loadOrder() {
   } finally {
     loading.value = false
   }
+}
+
+async function invoiceSaved() {
+  clear()
+  await refreshStatus()
+  showSuccess(t('invoice.saved'))
 }
 
 async function saveExternalId() {
@@ -361,6 +368,14 @@ onMounted(loadOrder)
           >{{ JSON.stringify(order.payment_payload, null, 2) }}</pre>
         </details>
       </section>
+
+      <OrderInvoice
+        v-if="order.status !== 'pending_payment'"
+        :order-id="order.id"
+        :invoice="order.invoice"
+        @saved="invoiceSaved"
+        @error="showError"
+      />
 
       <OrderDownloads :key="`${order.id}-${order.status}`" :order-id="order.id" />
 

@@ -76,11 +76,12 @@ pub struct ConfigField {
 }
 
 /// Ações que um plugin `integration` pode pedir ao core.
-pub const INTEGRATION_ACTIONS: [&str; 4] = [
+pub const INTEGRATION_ACTIONS: [&str; 5] = [
     "upsert_shipment",
     "update_return",
     "set_order_external_id",
     "set_variant_stock",
+    "record_invoice",
 ];
 
 /// O que um plugin `integration` usa. Vale como parte das permissões revisadas na instalação.
@@ -100,6 +101,13 @@ pub struct IntegrationSpec {
     /// Recebe o pedido completo, com e-mail e endereço do cliente.
     #[serde(default)]
     pub order_details: bool,
+    /// Receives what an invoice needs: the customer's name and CPF or CNPJ, the address and the
+    /// items. A grant of its own, so `order_details` never starts carrying the document.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub invoice_data: bool,
+    /// The webhook address also answers `GET`, for the return of an OAuth authorization.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub oauth_callback: bool,
 }
 
 impl IntegrationSpec {
@@ -108,6 +116,9 @@ impl IntegrationSpec {
         let bad = |message: String| Err(Error::BadRequest(message));
         if !has_panels && self.events.is_empty() && !self.webhooks && self.schedule_minutes.is_none() {
             return bad("integration needs events, webhooks, schedule_minutes or admin_panels".into());
+        }
+        if self.oauth_callback && !self.webhooks {
+            return bad("oauth_callback needs webhooks".into());
         }
         if let Some(unknown) = self
             .events
@@ -346,6 +357,12 @@ impl PluginManifest {
             if spec.order_details {
                 grants.push("data:order_details".to_string());
             }
+            if spec.invoice_data {
+                grants.push("data:invoice".to_string());
+            }
+            if spec.oauth_callback {
+                grants.push("inbound:oauth_callback".to_string());
+            }
             if spec.webhooks {
                 grants.push("inbound:webhooks".to_string());
             }
@@ -360,6 +377,14 @@ impl PluginManifest {
             grants.push(format!("capability:read:{resource}"));
         }
         grants
+    }
+
+    /// Whether customer or store data reaches the plugin in a way that limits it to the exact
+    /// hosts the owner approved.
+    pub fn reads_store_data(&self) -> bool {
+        !self.read_resources().is_empty()
+            || (self.plugin_type == "integration"
+                && self.integration.as_ref().is_some_and(|i| i.invoice_data))
     }
 
     /// Recursos que o plugin lê do núcleo; vazio se não pediu ou se não é `integration`.
@@ -507,8 +532,8 @@ fn check_read_hosts(manifest: &PluginManifest) -> Result<()> {
         .iter()
         .find(|h| h.contains(['*', '?', '[']));
     match wildcard {
-        Some(host) if !manifest.read_resources().is_empty() => Err(Error::BadRequest(format!(
-            "a plugin with capabilities.read must name each host, '{host}' is a pattern"
+        Some(host) if manifest.reads_store_data() => Err(Error::BadRequest(format!(
+            "a plugin that reads store data must name each host, '{host}' is a pattern"
         ))),
         _ => Ok(()),
     }
@@ -903,6 +928,26 @@ mod tests {
         .unwrap();
         assert!(payment.read_resources().is_empty());
         assert!(payment.host_function_names().is_empty());
+    }
+
+    #[test]
+    fn invoice_data_is_a_grant_of_its_own() {
+        let plain: PluginManifest = serde_json::from_value(json!({
+            "slug": "x", "name": "X", "version": "1", "type": "integration",
+            "integration": { "events": ["order.paid"], "order_details": true }
+        }))
+        .unwrap();
+        let mut invoice = plain.clone();
+        invoice.integration.as_mut().unwrap().invoice_data = true;
+        let added: Vec<String> =
+            invoice.grants().into_iter().filter(|g| !plain.grants().contains(g)).collect();
+        assert_eq!(added, vec!["data:invoice"]);
+        assert!(invoice.reads_store_data() && !plain.reads_store_data());
+        // Old manifests keep their content hash.
+        assert!(serde_json::to_value(&plain).unwrap()["integration"].get("invoice_data").is_none());
+
+        invoice.permissions = vec!["*.example.com".into()];
+        assert!(check_read_hosts(&invoice).is_err());
     }
 
     #[test]

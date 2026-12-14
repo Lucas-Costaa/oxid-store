@@ -40,8 +40,9 @@ pub const SUBSCRIPTION_CREATED: &str = "subscription.created";
 pub const SUBSCRIPTION_RENEWED: &str = "subscription.renewed";
 pub const SUBSCRIPTION_PAST_DUE: &str = "subscription.past_due";
 pub const SUBSCRIPTION_CANCELED: &str = "subscription.canceled";
+pub const INVOICE_UPDATED: &str = "invoice.updated";
 
-pub const ALL_EVENT_TYPES: [&str; 21] = [
+pub const ALL_EVENT_TYPES: [&str; 22] = [
     ORDER_CREATED,
     ORDER_PAID,
     ORDER_STATUS_CHANGED,
@@ -63,6 +64,7 @@ pub const ALL_EVENT_TYPES: [&str; 21] = [
     SUBSCRIPTION_RENEWED,
     SUBSCRIPTION_PAST_DUE,
     SUBSCRIPTION_CANCELED,
+    INVOICE_UPDATED,
 ];
 
 /// Entrada estruturada para publicar um evento de domínio no outbox.

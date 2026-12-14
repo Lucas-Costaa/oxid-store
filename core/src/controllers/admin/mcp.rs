@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::services::invoices::{self, InvoiceInput};
 use crate::{
     controllers::upload,
     models::users,
@@ -461,7 +462,7 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
         tool_def(
             "get_order",
             "orders",
-            "Returns full details for an order by UUID (including external_id and item unit_cost_cents snapshots).",
+            "Returns full details for an order by UUID (including external_id, item unit_cost_cents snapshots and the invoice, if recorded).",
             json!({
                 "type": "object",
                 "required": ["id"],
@@ -478,6 +479,24 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
                 "properties": {
                     "id": { "type": "string", "format": "uuid" },
                     "external_id": { "type": "string", "description": "Unique external ID (send empty string to clear)" }
+                }
+            }),
+        ),
+        tool_def(
+            "record_order_invoice",
+            "orders",
+            "Records the invoice (NF-e) an ERP issued for an order. The store never issues invoices. The same data twice changes nothing; the customer is e-mailed when it becomes authorized. Fields left out keep the saved value, unless number or access_key change.",
+            json!({
+                "type": "object",
+                "required": ["id", "status"],
+                "properties": {
+                    "id": { "type": "string", "format": "uuid", "description": "Order id" },
+                    "status": { "type": "string", "enum": ["pending", "authorized", "rejected", "canceled"] },
+                    "number": { "type": "string", "description": "Invoice number, digits only (required when authorized)" },
+                    "series": { "type": "string", "description": "Series, up to 3 digits" },
+                    "access_key": { "type": "string", "description": "44-character NF-e access key (required when authorized)" },
+                    "danfe_url": { "type": "string", "description": "https:// link to the DANFE PDF (empty string clears)" },
+                    "xml_url": { "type": "string", "description": "https:// link to the XML (empty string clears)" }
                 }
             }),
         ),
@@ -670,6 +689,7 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
                     "merchant_feed_enabled": { "type": "boolean", "description": "Built-in Google Merchant Center plugin: publish the product feed at /feeds/products.xml" },
                     "show_cookie_notice": { "type": "boolean", "description": "Show the cookie notice in the storefront" },
                     "customer_messages_enabled": { "type": "boolean", "description": "Let customers send messages about their orders. When false, the storefront hides the chat and new customer messages are refused." },
+                    "require_customer_document": { "type": "boolean", "description": "Always ask for the customer's CPF or CNPJ at checkout, for invoices. Off by default: asked only when the payment plugin needs it." },
                     "reviews_enabled": { "type": "boolean", "description": "Let customers who bought a product review it (stars, text, up to 3 photos). Reviews show in the store only after you approve them (see list_reviews). Off by default." },
                     "customer_login_mode": { "type": "string", "enum": ["password", "both", "code"], "description": "How customers sign in: password, both (default: password or a code sent by e-mail, once e-mail delivery is set up) or code (only the e-mailed code). Needs e-mail delivery." },
                     "price_request_url": { "type": "string", "description": "Where products with price on request send the customer: a link starting with https://, http://, mailto: or tel: (a wa.me chat, an e-mail, a chat page). Placeholders replaced by the storefront: {product} (title), {url} (product page address), {slug}. Max 500 characters; empty string clears." },
@@ -715,7 +735,8 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
                                 "shipment.updated",
                                 "return.requested",
                                 "return.updated",
-                                "refund.updated"
+                                "refund.updated",
+                                "invoice.updated"
                             ]
                         }
                     },
@@ -1206,6 +1227,7 @@ pub(crate) fn required_scope_for_tool(name: &str) -> Option<&'static str> {
         | "update_subscription"
         | "update_order_download"
         | "update_order"
+        | "record_order_invoice"
         | "update_order_status"
         | "list_conversations"
         | "get_order_messages"
@@ -1478,6 +1500,12 @@ pub(crate) async fn execute_tool(
             Ok(serde_json::to_value(
                 checkout::update_order(ctx, id, input, actor).await?,
             )?)
+        }
+        "record_order_invoice" => {
+            let id = uuid_arg(&args, "id")?;
+            let input: InvoiceInput = serde_json::from_value(args)
+                .map_err(|e| Error::BadRequest(format!("invalid args: {e}")))?;
+            Ok(serde_json::to_value(invoices::record(ctx, id, input, actor).await?)?)
         }
         "update_order_status" => {
             let id: Uuid = serde_json::from_value(args["id"].clone())

@@ -171,6 +171,11 @@ entra com o código por e-mail ou com o Google, ou define uma nova senha em "Esq
 
 ---
 
+### CPF/CNPJ e nota fiscal {#cpf-cnpj-and-invoices}
+
+- Quando um meio de pagamento tem `requires_document: true`, colete `customer_name` e `customer_document` no checkout. É verdadeiro quando o gateway precisa deles ou quando a configuração da loja `require_customer_document` (também em `GET /settings`) está ligada. O servidor confere os dígitos.
+- `GET /orders` e `GET /orders/{id}` devolvem `invoice`: `null`, ou `{ status, number, series, access_key, danfe_url, xml_url, updated_at }` com `status` `authorized` ou `canceled`. Mostre os links de uma nota autorizada na página do pedido.
+
 ## Mecanismos de busca e de resposta por IA {#search-engines-and-ai-answer-engines}
 
 Um tema servido pela OxidStore continua sendo um build estático. A cada requisição de página, o core escreve no
@@ -257,7 +262,7 @@ exemplo `order.paid`, `order.shipped`, `downloads` e `password_reset`.
   contém o código de rastreio ou os links de download; se um arquivo não o posiciona, o core o adiciona no
   final para que nunca se perca.
   Além de recebido, pago, enviado, entregue e cancelado, os clientes recebem `order.processing`,
-  `order.returned` e `order.refunded` (variáveis `{order}`, `{total}`, `{refund}`, `{order_link}`).
+  `order.invoice` (número, chave e links da nota chegam em `{extra}`), `order.returned` e `order.refunded` (variáveis `{order}`, `{total}`, `{refund}`, `{order_link}`).
 - Dentro de um atributo como `href`, use a forma `_attr` (`{link_attr}`): o valor é apenas escapado, não transformado em link.
 - O core só substitui variáveis, e os valores são escapados. Nenhum código de um template é executado.
 - Escreva para clientes de e-mail: CSS inline e tabelas, sem folhas de estilo e sem `flex`.

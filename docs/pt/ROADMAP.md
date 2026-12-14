@@ -86,6 +86,9 @@ Frontends hospedados externamente cuidam do próprio SEO pela API pública.
 - [x] Cancelar um pedido pago pelo Admin, antes da preparação, o reembolsa pelo plugin de pagamento
   (`refund: false` em `PATCH /api/v1/admin/orders/{id}/status` ou na ferramenta MCP `update_order_status`
   pula essa etapa). O cancelamento vale mesmo que o gateway falhe; o registro de reembolso mostra a falha.
+- [x] Nota fiscal por um ERP: configuração opcional para exigir CPF/CNPJ no checkout, a permissão
+  `invoice_data` e a ação `record_invoice` para plugins `integration`, a nota no pedido no Admin, na
+  página do cliente, na API e no MCP, e um e-mail quando é autorizada. O core nunca emite notas.
 
 ## Fase 7 · Storefront padrão completa {#phase-7-·-complete-default-storefront}
 

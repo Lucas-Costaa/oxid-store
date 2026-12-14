@@ -10,7 +10,10 @@ use sea_orm::{
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::models::plugin_data::{self, Column};
+use crate::{
+    models::plugin_data::{self, Column},
+    plugins::crypto,
+};
 
 pub const MAX_KEY_CHARS: usize = 120;
 pub const MAX_VALUE_BYTES: usize = 64 * 1024;
@@ -35,12 +38,30 @@ pub fn validate_key(key: &str) -> Result<()> {
     }
 }
 
+/// Values under this prefix, such as OAuth tokens, are encrypted in the database.
+const SECRET_PREFIX: &str = "secret:";
+
+fn seal(key: &str, value: Value) -> Result<Value> {
+    if !key.starts_with(SECRET_PREFIX) {
+        return Ok(value);
+    }
+    Ok(serde_json::json!({ "sealed": crypto::encrypt_config(&value)? }))
+}
+
+fn open(key: &str, value: Value) -> Result<Value> {
+    if !key.starts_with(SECRET_PREFIX) {
+        return Ok(value);
+    }
+    crypto::decrypt_config(value["sealed"].as_str().unwrap_or_default())
+}
+
 pub async fn get(db: &DatabaseConnection, plugin_id: Uuid, key: &str) -> Result<Option<Value>> {
     validate_key(key)?;
-    Ok(plugin_data::Entity::find_by_id((plugin_id, key.to_string()))
+    plugin_data::Entity::find_by_id((plugin_id, key.to_string()))
         .one(db)
         .await?
-        .map(|row| row.value))
+        .map(|row| open(key, row.value))
+        .transpose()
 }
 
 /// Grava ou troca um valor, respeitando a cota do plugin. A trava por plugin impede que duas
@@ -60,6 +81,7 @@ pub async fn set(
         )));
     }
     let size = (body.len() + key.len()) as i64;
+    let value = seal(key, value)?;
 
     let txn = db.begin().await?;
     txn.execute_raw(Statement::from_sql_and_values(
@@ -141,19 +163,31 @@ pub async fn list(
     if !prefix.is_empty() {
         query = query.filter(Column::Key.starts_with(prefix));
     }
-    Ok(query
+    query
         .order_by_asc(Column::Key)
         .limit(LIST_LIMIT)
         .all(db)
         .await?
         .into_iter()
-        .map(|row| (row.key, row.value))
-        .collect())
+        .map(|row| {
+            let value = open(&row.key, row.value)?;
+            Ok((row.key, value))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_secret_keys_are_encrypted() {
+        let token = serde_json::json!({ "refresh_token": "abc" });
+        let sealed = seal("secret:oauth", token.clone()).unwrap();
+        assert!(!sealed.to_string().contains("abc"));
+        assert_eq!(open("secret:oauth", sealed).unwrap(), token);
+        assert_eq!(seal("cursor", token.clone()).unwrap(), token);
+    }
 
     #[test]
     fn keys_allow_a_small_safe_alphabet() {

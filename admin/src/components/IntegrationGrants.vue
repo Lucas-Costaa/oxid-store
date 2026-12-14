@@ -12,6 +12,8 @@ const grants = computed(() => {
   return [
     ...spec.actions.map((a) => ({ key: `action:${a}`, label: t(`as.grant.${a}`) })),
     ...(spec.order_details ? [{ key: 'data:order_details', label: t('as.grant.order_details') }] : []),
+    ...(spec.invoice_data ? [{ key: 'data:invoice', label: t('as.grant.invoice_data') }] : []),
+    ...(spec.oauth_callback ? [{ key: 'inbound:oauth_callback', label: t('as.grant.oauth_callback') }] : []),
     ...(spec.webhooks ? [{ key: 'inbound:webhooks', label: t('as.grant.webhooks') }] : []),
     ...spec.events.map((e) => ({ key: `event:${e}`, label: t('as.grant.event', { event: e }) })),
   ]

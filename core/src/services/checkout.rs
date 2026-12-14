@@ -26,7 +26,7 @@ use crate::{
         audit::{self, AuditActor, StockChangeEntry},
         after_sales, catalog, discounts,
         events::{self, DomainEventInput},
-        installments,
+        installments, invoices,
         store_settings,
         subscriptions,
     },
@@ -335,6 +335,8 @@ pub struct OrderDetail {
     pub reservation_expires_at: Option<chrono::DateTime<chrono::FixedOffset>>,
     pub items: Vec<order_items::Model>,
     pub license_keys: Vec<crate::services::license_keys::LicenseKeyView>,
+    /// The invoice an ERP recorded, if any.
+    pub invoice: Option<invoices::InvoiceView>,
     pub awaiting_reply: bool,
     pub unread_from_staff: u32,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
@@ -441,6 +443,8 @@ pub struct StorefrontOrderDetail {
     pub reservation_expires_at: Option<chrono::DateTime<chrono::FixedOffset>>,
     pub items: Vec<StorefrontOrderItem>,
     pub license_keys: Vec<crate::services::license_keys::LicenseKeyView>,
+    /// Only an authorized or canceled invoice.
+    pub invoice: Option<invoices::InvoiceView>,
     pub awaiting_reply: bool,
     pub unread_from_staff: u32,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
@@ -471,6 +475,7 @@ impl From<OrderDetail> for StorefrontOrderDetail {
             items: o.items.into_iter().map(Into::into).collect(),
             // The customer never needs a revoked key again.
             license_keys: o.license_keys.into_iter().filter(|k| !k.revoked).collect(),
+            invoice: o.invoice.filter(|i| i.visible_to_customer()),
             awaiting_reply: o.awaiting_reply,
             unread_from_staff: o.unread_from_staff,
             created_at: o.created_at,
@@ -540,6 +545,8 @@ async fn hydrate_orders(
 
     let mut keys_by_order = crate::services::license_keys::list_for_orders(db, &order_ids).await?;
 
+    let mut invoices_by_order = invoices::of_orders(db, &order_ids).await?;
+
     let mut items_by_order: HashMap<Uuid, Vec<order_items::Model>> = HashMap::new();
     for item in all_items {
         items_by_order.entry(item.order_id).or_default().push(item);
@@ -579,6 +586,7 @@ async fn hydrate_orders(
             unread_from_staff: unread_from_staff.get(&o.id).copied().unwrap_or(0),
             items: items_by_order.remove(&o.id).unwrap_or_default(),
             license_keys: keys_by_order.remove(&o.id).unwrap_or_default(),
+            invoice: invoices_by_order.remove(&o.id),
             id: o.id,
             order_number: o.order_number,
             external_id: o.external_id,
@@ -713,9 +721,12 @@ pub async fn checkout_from_cart(
     let (provider, canonical_slug, provider_config) =
         plugins::manager::resolve_payment_provider(ctx, &provider_slug).await?;
     let requirements = plugins::manager::payment_requirements(ctx, &canonical_slug).await?;
+    // The store may want the document for invoices even when the gateway does not.
+    let collect_document = requirements.requires_document
+        || store_settings::get_settings(ctx).await?.require_customer_document;
     let payer = check_payer(
         &requirements.methods,
-        requirements.requires_document,
+        collect_document,
         input.customer_name.as_deref(),
         input.customer_document.as_deref(),
         input.payment_method.as_deref(),
@@ -1195,8 +1206,9 @@ pub async fn checkout_from_cart(
                 installment_fee_cents: installment.fee_cents,
                 currency: cart_currency,
                 customer_email: input.customer_email,
-                customer_name: payer.name,
-                customer_document: payer.document,
+                // The gateway only gets the payer when it asked for it.
+                customer_name: payer.name.filter(|_| requirements.requires_document),
+                customer_document: payer.document.filter(|_| requirements.requires_document),
                 payment_method: payer.method,
                 today: today(),
                 card,
@@ -1286,11 +1298,13 @@ pub async fn resume_payment(
     let requirements = plugins::manager::payment_requirements(ctx, &canonical_slug).await?;
     let mut order = order;
     let missing_method = !requirements.methods.is_empty() && order.payment_method.is_none();
-    let missing_payer = requirements.requires_document && order.customer_document.is_none();
+    let collect_document = requirements.requires_document
+        || store_settings::get_settings(ctx).await?.require_customer_document;
+    let missing_payer = collect_document && order.customer_document.is_none();
     if missing_method || missing_payer {
         let payer = check_payer(
             &requirements.methods,
-            requirements.requires_document,
+            collect_document,
             input.customer_name.as_deref().or(order.customer_name.as_deref()),
             input.customer_document.as_deref(),
             order.payment_method.as_deref().or(input.payment_method.as_deref()),
@@ -1344,8 +1358,8 @@ pub async fn resume_payment(
                 installment_fee_cents: installment.fee_cents,
                 currency,
                 customer_email: Some(customer_email),
-                customer_name: order.customer_name,
-                customer_document: order.customer_document,
+                customer_name: order.customer_name.filter(|_| requirements.requires_document),
+                customer_document: order.customer_document.filter(|_| requirements.requires_document),
                 payment_method: order.payment_method,
                 today: today(),
                 card,
@@ -1415,6 +1429,7 @@ pub async fn charge_saved_card(
     let (provider, _, provider_config) =
         plugins::manager::resolve_payment_provider(ctx, &slug).await?;
     let currency = store_settings::get_settings(ctx).await?.default_currency;
+    let gives_payer = plugins::manager::payment_requirements(ctx, &slug).await?.requires_document;
     let created = provider
         .create_payment(
             OrderPaymentContext {
@@ -1425,8 +1440,8 @@ pub async fn charge_saved_card(
                 installment_fee_cents: 0,
                 currency,
                 customer_email: order.customer_email,
-                customer_name: order.customer_name,
-                customer_document: order.customer_document,
+                customer_name: order.customer_name.filter(|_| gives_payer),
+                customer_document: order.customer_document.filter(|_| gives_payer),
                 payment_method: Some("credit_card".to_string()),
                 today: today(),
                 card: None,

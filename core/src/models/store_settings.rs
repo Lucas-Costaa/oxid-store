@@ -22,6 +22,8 @@ pub struct Model {
     pub show_cookie_notice: bool,
     pub customer_messages_enabled: bool,
     pub reviews_enabled: bool,
+    /// Checkout asks for the CPF or CNPJ even when the payment plugin does not.
+    pub require_customer_document: bool,
     pub whatsapp_number: Option<String>,
     pub price_request_url: Option<String>,
     pub customer_login_mode: String,

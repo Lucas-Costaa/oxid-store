@@ -267,7 +267,8 @@ Example: [`examples/plugin-hello-integration/`](https://github.com/oxid-store/ox
     "webhooks": true,
     "schedule_minutes": 30,
     "actions": ["upsert_shipment", "update_return"],
-    "order_details": true
+    "order_details": true,
+    "invoice_data": false
   }
 }
 ```
@@ -279,6 +280,8 @@ Example: [`examples/plugin-hello-integration/`](https://github.com/oxid-store/ox
 | `schedule_minutes` | Calls `on_schedule` at this interval (5 to 10080). |
 | `actions` | The only actions the plugin may return. |
 | `order_details` | Adds the order, with customer e-mail and shipping address, to events about an order. |
+| `invoice_data` | Adds `invoice_data` to events about an order: everything an invoice needs, including the CPF or CNPJ. A grant of its own. |
+| `oauth_callback` | The webhook address also answers `GET`, for the return of an OAuth authorization. Needs `webhooks`. |
 
 Export one function for each feature you declare. The store owner reviews events, actions and data
 access when installing, and again when an update asks for more.
@@ -305,10 +308,45 @@ Actions (at most 50 per call; each is validated and written to the audit log):
 | `update_return` | `return_id`, `return_code?`, `return_url?`, `status?` | Adds reverse logistics data. The only status a plugin can set is `received`. |
 | `set_order_external_id` | `order_id`, `external_id` | Stores the id of the order in your system. |
 | `set_variant_stock` | `sku`, `stock_quantity` | Sets the physical stock. |
+| `record_invoice` | `order_id`, `status`, `number?`, `series?`, `access_key?`, `danfe_url?`, `xml_url?` | Records the invoice of the order (see below). |
 
 There is no action that moves money, approves a return or changes prices. A refused action is
 logged and shown with the event in the plugin page of the Admin. Each call has the same time and
 memory limits as every plugin (10 seconds, 64 MB).
+
+#### Invoices (`invoice_data` and `record_invoice`)
+
+The store never issues invoices. The plugin takes the order to the ERP and records the invoice back.
+With `invoice_data`, an event about an order carries:
+
+```json
+{
+  "invoice_data": {
+    "order_id": "…", "order_number": "OX-…", "status": "paid", "created_at": "…", "currency": "BRL",
+    "customer": { "name": "…", "email": "…", "document": "52998224725" },
+    "shipping_address": { "recipient_name": "…", "phone": "…", "street": "…", "number": "…",
+      "complement": "…", "neighborhood": "…", "city": "…", "state": "…", "zip": "…", "country": "…" },
+    "payment_method": "pix", "installments": 1, "installment_fee_cents": 0,
+    "subtotal_cents": 9980, "shipping_cents": 1500, "discount_cents": 0, "total_cents": 11480,
+    "items": [{ "sku": "…", "title": "…", "quantity": 2, "unit_price_cents": 4990,
+      "ncm": "61091000", "gtin": "7891234567895", "digital": false }],
+    "invoice": null
+  }
+}
+```
+
+- `document` is `null` when the order has none. Turn on **Ask for CPF/CNPJ at every checkout** in the settings.
+- A plugin approved with `order_details` only never starts receiving the document: the update that asks for `invoice_data` stays off until the owner approves it.
+- A plugin with `invoice_data` reaches only the hosts the owner approved, and cannot use patterns such as `*.example.com`.
+- `record_invoice`: `status` is `pending`, `authorized`, `rejected` or `canceled`. `authorized` needs `number` and `access_key` (44 characters). Links must be `https://`. A field left out keeps the saved value and an empty text clears it; a different `number` or `access_key` is another invoice and starts blank. Sending the same data again changes nothing. An authorized or canceled invoice never goes back to pending. The customer sees the invoice and gets an e-mail when it is authorized.
+
+#### OAuth authorization (`oauth_callback`)
+
+Register `https://YOUR-STORE/api/v1/webhooks/plugins/{slug}` as the redirect URL in the service. The
+browser's return reaches `on_webhook` with `"method": "GET"` and the parameters in `query` (normal
+calls have `"method": "POST"`). The address is public: **check `state`** against a value only the
+owner knows before exchanging the code. Actions returned to a `GET` are ignored. Keep tokens in
+storage keys that start with `secret:`: they are encrypted in the database.
 
 ## 3. Compiling the Example Plugin (Rust + Docker)
 

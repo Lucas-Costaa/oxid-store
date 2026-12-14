@@ -2,6 +2,18 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+
+- Invoices issued by an ERP (the core never issues one). Plugins of type `integration` get a new grant, `invoice_data` (customer name and CPF or CNPJ, address, items with NCM and GTIN, amounts), approved on its own: a plugin approved for `order_details` does not receive the document. New action `record_invoice`, routes `PUT /api/v1/admin/orders/{id}/invoice`, MCP tool `record_order_invoice`, `invoice` on the order in the admin and storefront APIs, event `invoice.updated`, e-mail `order.invoice`, a card in the Admin order page and in the bundled storefront. Migration `m20250222_000410`.
+- Store setting `require_customer_document`: checkout always asks for a valid CPF or CNPJ. Off by default. The payment plugin receives it only when it asks for it.
+- Integration plugins can declare `oauth_callback`, so their webhook address answers the `GET` of an OAuth authorization. Plugin storage keys that start with `secret:` are encrypted in the database.
+
+### Changed
+
+- The bundled storefront checks the CPF or CNPJ digits before sending the order.
+
 ## 0.0.16-beta · 2026-12-13
 
 ### Added

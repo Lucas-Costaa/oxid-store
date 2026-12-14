@@ -30,6 +30,7 @@ use crate::{
         audit::AuditActor,
         catalog, checkout,
         events::{self, EventSubscriber},
+        invoices::{self, InvoiceInput},
     },
 };
 
@@ -120,15 +121,19 @@ impl EventSubscriber for IntegrationSubscriber {
     }
 }
 
-/// O pedido por trás do evento, para plugins que declararam `order_details`.
-async fn order_context(ctx: &AppContext, envelope: &Value) -> Result<Option<Value>> {
+/// The order behind an event, when it has one.
+fn event_order_id(envelope: &Value) -> Option<Uuid> {
     let id = |value: &Value| value.as_str().and_then(|s| Uuid::parse_str(s).ok());
-    let order_id = if envelope["entity_type"] == "order" {
+    if envelope["entity_type"] == "order" {
         id(&envelope["entity_id"])
     } else {
         id(&envelope["data"]["order_id"])
-    };
-    let Some(order_id) = order_id else {
+    }
+}
+
+/// O pedido por trás do evento, para plugins que declararam `order_details`.
+async fn order_context(ctx: &AppContext, envelope: &Value) -> Result<Option<Value>> {
+    let Some(order_id) = event_order_id(envelope) else {
         return Ok(None);
     };
     let Some(order) = orders::Entity::find_by_id(order_id).one(&ctx.db).await? else {
@@ -197,6 +202,15 @@ enum Action {
         sku: String,
         stock_quantity: i32,
     },
+    RecordInvoice {
+        order_id: Uuid,
+        status: String,
+        number: Option<String>,
+        series: Option<String>,
+        access_key: Option<String>,
+        danfe_url: Option<String>,
+        xml_url: Option<String>,
+    },
 }
 
 impl Action {
@@ -206,6 +220,7 @@ impl Action {
             Self::UpdateReturn { .. } => "update_return",
             Self::SetOrderExternalId { .. } => "set_order_external_id",
             Self::SetVariantStock { .. } => "set_variant_stock",
+            Self::RecordInvoice { .. } => "record_invoice",
         }
     }
 }
@@ -282,6 +297,18 @@ async fn run_action(ctx: &AppContext, action: Action, actor: &AuditActor) -> Res
         } => {
             let input = serde_json::from_value(json!({ "external_id": external_id }))?;
             checkout::update_order(ctx, order_id, input, actor).await?;
+        }
+        Action::RecordInvoice {
+            order_id,
+            status,
+            number,
+            series,
+            access_key,
+            danfe_url,
+            xml_url,
+        } => {
+            let input = InvoiceInput { status, number, series, access_key, danfe_url, xml_url };
+            invoices::record(ctx, order_id, input, actor).await?;
         }
         Action::SetVariantStock {
             sku,
@@ -369,6 +396,13 @@ async fn run_job(ctx: &AppContext, job: &plugin_jobs::Model) -> Result<Vec<Strin
     if plugin.spec.order_details {
         if let Some(order) = order_context(ctx, &job.payload).await? {
             input["order"] = order;
+        }
+    }
+    if plugin.spec.invoice_data {
+        if let Some(order_id) = event_order_id(&job.payload) {
+            if let Some(data) = invoices::order_data(ctx, order_id).await? {
+                input["invoice_data"] = data;
+            }
         }
     }
     let output = call(ctx, &plugin, "on_event", input).await?;
@@ -508,6 +542,7 @@ pub async fn handle_webhook(
         .find(|i| i.model.slug == slug && i.spec.webhooks)
         .ok_or_else(|| Error::NotFound)?;
     let input = json!({
+        "method": "POST",
         "headers": headers,
         "query": query,
         "body": String::from_utf8_lossy(body),
@@ -529,6 +564,29 @@ pub async fn handle_webhook(
             .response
             .unwrap_or_else(|| json!({ "processed": true, "refused_actions": refused.len() })),
     ))
+}
+
+/// The browser coming back from an OAuth authorization. Only plugins that declared
+/// `oauth_callback` answer `GET`, and nothing they return runs as an action: the request comes
+/// from a browser, and the plugin must check `state` itself.
+pub async fn handle_oauth_callback(
+    ctx: &AppContext,
+    slug: &str,
+    query: HashMap<String, String>,
+) -> Result<(u16, Value)> {
+    let plugin = active(&ctx.db)
+        .await?
+        .into_iter()
+        .find(|i| i.model.slug == slug && i.spec.webhooks && i.spec.oauth_callback)
+        .ok_or_else(|| Error::NotFound)?;
+    let input = json!({ "method": "GET", "headers": {}, "query": query, "body": "" });
+    let output = call(ctx, &plugin, "on_webhook", input).await?;
+    let ok = output.ok != Some(false);
+    let status = output
+        .status
+        .filter(|s| (200..500).contains(s))
+        .unwrap_or(if ok { 200 } else { 400 });
+    Ok((status, output.response.unwrap_or_else(|| json!({ "processed": ok }))))
 }
 
 /// Últimos trabalhos de um plugin, para o lojista ver o que falhou.

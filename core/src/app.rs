@@ -49,6 +49,7 @@ impl Hooks for App {
             Box::new(workers::release_expired_orders::ReservationReaperInitializer),
             Box::new(workers::webhook_dispatcher::WebhookDispatcherInitializer),
             Box::new(controllers::admin::spa::AdminTrailingSlashInitializer),
+            Box::new(controllers::storefront::webhooks::OauthCallbackInitializer),
         ])
     }
 

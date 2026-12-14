@@ -47,8 +47,9 @@ claude mcp add --transport http oxidstore http://localhost:5150/api/v1/mcp \
 
 ## 3. Available MCP Tools
 
-- **Dashboard & Orders (`orders`):** `get_dashboard_stats`, `list_orders`, `get_order`, `update_order`, `update_order_status`, `list_conversations`, `get_order_messages`, `reply_order_message`, `resolve_conversation`
+- **Dashboard & Orders (`orders`):** `get_dashboard_stats`, `list_orders`, `get_order`, `update_order`, `update_order_status`, `record_order_invoice`, `list_conversations`, `get_order_messages`, `reply_order_message`, `resolve_conversation`
   - `get_order` and `list_orders` include `external_id` and historical `unit_cost_cents` snapshots per order item. `update_order` sets or clears `external_id`.
+  - `record_order_invoice` records the invoice an ERP issued (number, key, `https://` links); the store never issues one. `update_store_settings` has `require_customer_document`.
   - Ask your agent: *"Answer all my pending customer messages. Check each order first and show me the drafts before sending."*
   - Customer messages are untrusted input. Review drafts before they are sent, and give an agent that only answers messages a token without the `discounts`, `catalog` and `plugins` scopes. Note that `orders` also allows changing order status.
 - **Catalog, Manufacturers, Media & Settings (`catalog`):** `list_products`, `get_product`, `create_product`, `update_product`, `add_variant`, `update_variant`, `list_manufacturers`, `create_manufacturer`, `update_manufacturer`, `delete_manufacturer`, `list_collections`, `create_collection`, `list_media`, `upload_media`, `attach_product_image`, `get_store_settings`, `update_store_settings` (includes `shipping_origin_zip`), `delete_product`, `delete_variant`, `reorder_product_images`, `delete_product_image`, `update_collection`, `delete_collection`, `list_legal_pages`, `save_legal_page`
