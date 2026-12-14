@@ -383,13 +383,13 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
         tool_def(
             "list_collections",
             "catalog",
-            "Lists all product collections/categories.",
+            "Lists all product collections/categories. They form a tree: parent_id is the category above (null at the top); position orders siblings.",
             json!({ "type": "object", "properties": {} }),
         ),
         tool_def(
             "create_collection",
             "catalog",
-            "Creates a new collection/category.",
+            "Creates a collection/category. With parent_id it goes under another (up to three levels). For an image, send it with upload_media and pass the url it returns as image_url.",
             json!({
                 "type": "object",
                 "required": ["name"],
@@ -397,7 +397,9 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
                     "name": { "type": "string" },
                     "slug": { "type": "string" },
                     "description": { "type": "string" },
-                    "position": { "type": "integer", "default": 0 }
+                    "position": { "type": "integer", "default": 0 },
+                    "parent_id": { "type": "string", "description": "Category above this one. Up to three levels." },
+                    "image_url": { "type": "string" }
                 }
             }),
         ),
@@ -786,19 +788,21 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
         tool_def(
             "update_collection",
             "catalog",
-            "Updates a collection (name, slug, description, position). Only the fields sent change.",
+            "Updates a collection (name, slug, description, position, parent, image). Only the fields sent change; parent_id null moves it to the top, image_url empty removes the image. For a new image, use upload_media first.",
             obj(&["id"], json!({
                 "id": uuid_prop(),
                 "name": { "type": "string" },
                 "slug": { "type": "string" },
                 "description": { "type": "string" },
-                "position": { "type": "integer" }
+                "position": { "type": "integer" },
+                "parent_id": { "type": ["string", "null"], "description": "Category above this one; null moves it to the top. Up to three levels." },
+                "image_url": { "type": "string" }
             })),
         ),
         tool_def(
             "delete_collection",
             "catalog",
-            "Deletes a collection. Its products are kept. Confirm with the store owner first.",
+            "Deletes a collection. Its products are kept and its subcategories move up one level. Confirm with the store owner first.",
             id_schema("id"),
         ),
         tool_def(

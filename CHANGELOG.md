@@ -2,6 +2,12 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+
+- Category tree: a collection can sit under another (up to three levels) and have an image. A category page and a coupon for it include its subcategories; deleting one moves its subcategories up. The store menu, catalog page and breadcrumbs follow the tree. Migration `m20250223_000420`: back up the database before you update.
+
 ## 0.0.18-beta · 2026-12-14
 
 ### Added

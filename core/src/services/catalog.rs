@@ -856,8 +856,12 @@ pub async fn list_products(
                 .one(&ctx.db)
                 .await?
             {
+                let under = crate::services::collections::subtree(
+                    &collections::Entity::find().all(&ctx.db).await?,
+                    col.id,
+                );
                 let links = collection_products::Entity::find()
-                    .filter(collection_products::Column::CollectionId.eq(col.id))
+                    .filter(collection_products::Column::CollectionId.is_in(under))
                     .all(&ctx.db)
                     .await?;
                 let pids: Vec<Uuid> = links.into_iter().map(|l| l.product_id).collect();

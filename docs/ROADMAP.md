@@ -357,7 +357,7 @@ server once. The plugin can offer both ways and the owner chooses.
   and date, and seeing where each file is used. Today it only searches by file name. Also through MCP.
 - [ ] Google Drive and other integration plugins.
 - [x] Google Merchant Center: built in, in Admin → Plugins, off until the owner turns it on.
-- [ ] Category tree with images.
+- [x] Category tree with images.
 - [x] CSV export of orders, customers and products.
 - [ ] Taxes.
 - [ ] Official server-rendered storefront template.

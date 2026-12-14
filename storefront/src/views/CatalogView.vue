@@ -5,6 +5,8 @@ import ProductCard from '../components/ProductCard.vue'
 import {
   cheapestVariant,
   collections,
+  childCollections,
+  collectionPath,
   isSoldOut,
   listProducts,
   manufacturers,
@@ -37,6 +39,14 @@ const sortBy = computed<SortId>(() => SORTS.find((s) => s.id === route.query.sor
 const page = computed(() => Math.max(1, parseInt(str(route.query.page), 10) || 1))
 
 const activeCollection = computed(() => collections.value.find((c) => c.slug === activeSlug.value) ?? null)
+const trail = computed(() => (activeCollection.value ? collectionPath(activeCollection.value) : []))
+// Inside a category the chips offer what is under it; a last level offers its neighbours.
+const chips = computed(() => {
+  const current = activeCollection.value
+  if (!current) return childCollections(null)
+  const under = childCollections(current.id)
+  return under.length ? under : childCollections(current.parent_id ?? null)
+})
 const activeManufacturer = computed(() => manufacturers.value.find((m) => m.slug === manufacturerSlug.value) ?? null)
 
 const searchInput = ref(q.value)
@@ -148,11 +158,21 @@ const activeFilters = computed(() => {
       <span aria-hidden="true">/</span>
       <router-link v-if="activeCollection" to="/catalog" class="hover:text-stone-900 transition-colors">Catálogo</router-link>
       <span v-if="activeCollection" aria-hidden="true">/</span>
+      <template v-for="node in trail" :key="node.id">
+        <router-link :to="`/c/${node.slug}`" class="hover:text-stone-900 transition-colors">{{ node.name }}</router-link>
+        <span aria-hidden="true">/</span>
+      </template>
       <span class="text-stone-700" aria-current="page">{{ activeCollection ? activeCollection.name : 'Catálogo' }}</span>
     </nav>
 
     <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-stone-200">
-      <div class="space-y-2">
+      <img
+        v-if="activeCollection?.image_url"
+        :src="activeCollection.image_url"
+        alt=""
+        class="w-24 h-24 rounded-2xl object-cover shrink-0"
+      />
+      <div class="space-y-2 lg:mr-auto">
         <p class="label">Catálogo 01</p>
         <div class="flex flex-wrap items-center gap-3">
           <h1 class="text-3xl sm:text-4xl text-stone-900">{{ activeCollection ? activeCollection.name : 'Catálogo completo' }}</h1>
@@ -172,7 +192,7 @@ const activeFilters = computed(() => {
       <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Coleções">
         <router-link to="/catalog" class="chip" :aria-current="!activeSlug ? 'page' : undefined">Todos</router-link>
         <router-link
-          v-for="col in collections"
+          v-for="col in chips"
           :key="col.id"
           :to="{ path: `/c/${col.slug}`, query: route.query.q ? { q: route.query.q } : {} }"
           class="chip"
