@@ -47,7 +47,8 @@ claude mcp add --transport http oxidstore http://localhost:5150/api/v1/mcp \
 
 ## 3. Ferramentas MCP Disponíveis {#_3-available-mcp-tools}
 
-- **Dashboard e Pedidos (`orders`):** `get_dashboard_stats`, `list_orders`, `get_order`, `update_order`, `update_order_status`, `list_conversations`, `get_order_messages`, `reply_order_message`, `resolve_conversation`
+- **Dashboard e Pedidos (`orders`):** `get_dashboard_stats`, `list_orders`, `get_order`, `update_order`, `update_order_status`, `record_order_invoice`, `list_conversations`, `get_order_messages`, `reply_order_message`, `resolve_conversation`
+  - `record_order_invoice` grava a nota fiscal que um ERP emitiu (número, chave, links `https://`); a loja nunca emite notas. `update_store_settings` tem `require_customer_document`.
   - `get_order` e `list_orders` incluem `external_id` e snapshots históricos de `unit_cost_cents` por item do pedido. `update_order` define ou limpa o `external_id`.
   - Peça ao seu agente: *"Responda todas as mensagens pendentes dos meus clientes. Confira cada pedido antes e me mostre os rascunhos antes de enviar."*
   - As mensagens dos clientes são entrada não confiável. Revise os rascunhos antes de enviá-los e, para um agente que só responde mensagens, use um token sem os escopos `discounts`, `catalog` e `plugins`. Lembre que `orders` também permite alterar o status dos pedidos.

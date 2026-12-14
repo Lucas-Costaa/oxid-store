@@ -50,7 +50,7 @@ flowchart LR
   - `StorageProvider` (upload/exclusão de mídia; fallback nativo `local-storage` ou plugin Wasm S3/R2/MinIO)
 
 ### 5. Outbox de eventos de domínio e webhooks de saída {#_5-domain-event-outbox-outbound-webhooks}
-- Os eventos de domínio (`order.created`, `order.paid`, `order.status_changed`, `order.canceled`, `stock.changed`, `product.created`, `product.updated`, `product.deleted`, `customer.created`, `customer.deleted`, `shipment.updated`, `return.requested`, `return.updated`, `refund.updated`) são gravados em `domain_events` dentro da **mesma transação de banco de dados** da mutação que os causou.
+- Os eventos de domínio (`invoice.updated`, `order.created`, `order.paid`, `order.status_changed`, `order.canceled`, `stock.changed`, `product.created`, `product.updated`, `product.deleted`, `customer.created`, `customer.deleted`, `shipment.updated`, `return.requested`, `return.updated`, `refund.updated`) são gravados em `domain_events` dentro da **mesma transação de banco de dados** da mutação que os causou.
 - Plugins `integration` têm a própria fila de jobs (`plugin_jobs`), preenchida na transação de despacho e executada fora dela, com novas tentativas. Eles alteram a loja somente por ações validadas.
 - Os dados de pós-venda (envios, devoluções, reembolsos) ficam no core. Os reembolsos de um pedido nunca somam mais do que o total dele.
 - Um worker em segundo plano (`WebhookDispatcherInitializer`) esvazia `domain_events` com `FOR UPDATE SKIP LOCKED` por meio da trait `EventSubscriber` (permitindo que futuros plugins de integração consumam a mesma fila junto com os webhooks de saída).

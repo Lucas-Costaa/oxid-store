@@ -16,7 +16,7 @@ use crate::{
         downloads, email_render,
         email_texts::{self, Language},
         events::{self, EventSubscriber},
-        mail, seo, store_settings,
+        invoices, mail, seo, store_settings,
     },
 };
 
@@ -41,6 +41,9 @@ fn subject_status(event: &domain_events::Model) -> Option<&str> {
         events::REFUND_UPDATED => {
             (event.payload.get("status").and_then(|v| v.as_str()) == Some("completed"))
                 .then_some("refunded")
+        }
+        events::INVOICE_UPDATED => {
+            (event.payload["became_authorized"] == true).then_some("invoiced")
         }
         _ => None,
     }
@@ -197,6 +200,16 @@ impl EventSubscriber for OrderEmailSubscriber {
                 ("order_link", format!("{base}/orders/{}", order.id)),
             ];
         }
+        // Links and number as they are now: a later change may have canceled the invoice.
+        let invoice = match status {
+            "invoiced" => match invoices::of_order(txn, order.id).await? {
+                Some(invoice) if invoice.status == "authorized" && order.status != "canceled" => {
+                    Some(invoice)
+                }
+                _ => return Ok(0),
+            },
+            _ => None,
+        };
         let Some(mut email) =
             email_texts::order_update(language, &store.store_name, &to, status, vars, items)
         else {
@@ -219,6 +232,9 @@ impl EventSubscriber for OrderEmailSubscriber {
                 .collect();
                 email = email_texts::with_extra(email, tracking.join("\n"));
             }
+        }
+        if let Some(invoice) = invoice {
+            email = email_texts::with_extra(email, email_texts::invoice_text(language, &invoice));
         }
         if status == "paid" {
             let dl_block = match downloads::list_for_order(&self.ctx, order.id).await {

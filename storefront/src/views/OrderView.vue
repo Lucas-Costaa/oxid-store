@@ -256,6 +256,22 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
       </section>
 
+      <section v-if="order.invoice" class="bg-white rounded-3xl border border-stone-200 p-6 text-sm space-y-2">
+        <h2 class="font-semibold text-stone-900">Nota fiscal</h2>
+        <p v-if="order.invoice.status === 'canceled'" class="text-stone-600">Esta nota fiscal foi cancelada.</p>
+        <p v-if="order.invoice.number" class="text-stone-600">
+          Número <span class="font-mono">{{ order.invoice.number }}</span>
+          <template v-if="order.invoice.series">, série <span class="font-mono">{{ order.invoice.series }}</span></template>
+        </p>
+        <p v-if="order.invoice.access_key" class="text-stone-600">
+          Chave de acesso <span class="font-mono break-all">{{ order.invoice.access_key }}</span>
+        </p>
+        <div v-if="order.invoice.status === 'authorized' && (order.invoice.danfe_url || order.invoice.xml_url)" class="flex flex-wrap gap-3 pt-1">
+          <a v-if="order.invoice.danfe_url" :href="order.invoice.danfe_url" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-stone-300 hover:border-stone-500 px-4 py-2 font-semibold">Baixar DANFE (PDF)</a>
+          <a v-if="order.invoice.xml_url" :href="order.invoice.xml_url" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-stone-300 hover:border-stone-500 px-4 py-2 font-semibold">Baixar XML</a>
+        </div>
+      </section>
+
       <section v-if="address.length" class="bg-white rounded-3xl border border-stone-200 p-6 text-sm">
         <h2 class="font-semibold text-stone-900 mb-2">Entrega</h2>
         <p v-for="line in address" :key="line" class="text-stone-600">{{ line }}</p>

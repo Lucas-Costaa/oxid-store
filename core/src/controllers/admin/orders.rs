@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::services::{
     auth::AuthAdmin,
     checkout::{self, ListOrdersFilter, UpdateOrderInput, UpdateOrderStatusInput},
+    invoices::{self, InvoiceInput},
     order_messages::{self, ListConversationsFilter, NewMessageInput, ResolveInput},
 };
 
@@ -51,6 +52,15 @@ pub(crate) async fn update(
 ) -> Result<Response> {
     let order = checkout::update_order(&ctx, id, input, &admin.audit_actor()).await?;
     format::json(order)
+}
+
+pub(crate) async fn record_invoice(
+    admin: AuthAdmin,
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<InvoiceInput>,
+) -> Result<Response> {
+    format::json(invoices::record(&ctx, id, input, &admin.audit_actor()).await?)
 }
 
 pub(crate) async fn list_messages(

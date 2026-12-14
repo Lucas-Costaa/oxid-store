@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, formatCents, orderAction, simulatePixPayment, type CardInput, type OrderDetail, type PaymentMethod } from '../../lib/api'
 import { askConfirm, notify } from '../../lib/ui'
 import CardForm from '../CardForm.vue'
+import { isValidDocument } from '../../lib/document'
 
 const props = defineProps<{ order: OrderDetail }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -77,6 +78,10 @@ const hasAddress = computed(() => {
 })
 async function pay() {
   if (askForCard.value && !card.value) return
+  if (needsPayer.value && gateway.value?.requires_document && !isValidDocument(payerDocument.value)) {
+    notify('CPF ou CNPJ inválido. Confira os números.', 'error')
+    return
+  }
   await run(
     () =>
       orderAction(props.order.id, 'pay', {

@@ -32,6 +32,11 @@ pub const PAGE_SLUGS: [&str; 2] = ["privacy", "terms"];
 const MAX_TITLE: usize = 150;
 const MAX_CONTENT: usize = 100_000;
 const DELETED_DOMAIN: &str = "@deleted.invalid";
+
+/// The address an anonymized account is left with.
+pub fn is_deleted_email(email: &str) -> bool {
+    email.ends_with(DELETED_DOMAIN)
+}
 /// Um pedido nestes estados ainda precisa do endereço e do contato.
 const OPEN_ORDERS: [&str; 4] = ["pending_payment", "paid", "processing", "shipped"];
 /// O que sobra do endereço de um pedido anonimizado.
@@ -236,6 +241,7 @@ pub async fn export(ctx: &AppContext, user: &users::Model) -> Result<Value> {
             "shipments": after.shipments,
             "returns": after.returns,
             "refunds": after.refunds,
+            "invoice": super::invoices::of_order(&ctx.db, order.id).await?,
             "messages": messages
                 .iter()
                 .map(|m| json!({ "from_store": m.from_staff, "body": m.body, "created_at": m.created_at }))
@@ -351,6 +357,7 @@ pub async fn anonymize(ctx: &AppContext, customer_id: Uuid, actor: &AuditActor) 
         active.updated_at = Set(Utc::now().fixed_offset());
         active.update(&txn).await?;
     }
+    super::invoices::erase_links(&txn, &order_ids).await?;
     // Links already in the customer's hands stop working along with the account.
     download_grants::Entity::update_many()
         .col_expr(

@@ -23,6 +23,7 @@ import {
   type ShippingRate,
   type MarketingOptIn,
 } from '../lib/api'
+import { isValidDocument } from '../lib/document'
 import CardForm from '../components/CardForm.vue'
 import CouponBox from '../components/CouponBox.vue'
 import { notify } from '../lib/ui'
@@ -110,8 +111,9 @@ const fieldErrors = computed<Record<string, string>>(() => {
     if (!address.city.trim()) e.city = 'Informe a cidade.'
     if (!address.state.trim()) e.state = 'Informe o estado.'
   }
-  if (currentPayment.value?.requires_document && payerDocument.value.replace(/\D/g, '').length < 11) {
-    e.document = 'Informe o CPF ou CNPJ de quem paga.'
+  if (currentPayment.value?.requires_document) {
+    if (!payerDocument.value.trim()) e.document = 'Informe o CPF ou CNPJ de quem paga.'
+    else if (!isValidDocument(payerDocument.value)) e.document = 'CPF ou CNPJ inválido. Confira os números.'
   }
   return e
 })

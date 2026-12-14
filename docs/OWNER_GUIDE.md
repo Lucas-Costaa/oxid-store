@@ -73,6 +73,15 @@ reaches it.
    account.
 3. Answer questions under **Messages**.
 
+### Invoices (NF-e)
+
+The store does not issue invoices: your ERP does. To connect one, install its plugin and approve the
+access to invoice data, which includes the customer's CPF or CNPJ, then turn on **Settings → Checkout
+→ Ask for CPF/CNPJ at every checkout**. Name the ERP in your privacy policy. The invoice shows on the
+order in the Admin and on the customer's order page, and the customer gets an e-mail when it is
+authorized. You can also record or correct one by hand on the order. When a customer deletes the
+account, the DANFE and XML links are removed; number and key stay as tax records.
+
 ### Reviews
 
 Open **Reviews** and turn on **Accept customer reviews** (it starts off). Only a signed-in customer

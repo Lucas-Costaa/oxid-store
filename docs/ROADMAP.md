@@ -86,6 +86,10 @@ Externally hosted frontends handle their own SEO through the public API.
 - [x] Canceling a paid order from the Admin, before preparation, refunds it through the payment plugin
   (`refund: false` in `PATCH /api/v1/admin/orders/{id}/status` or the `update_order_status` MCP tool
   skips it). The cancellation stands even if the gateway fails; the refund record shows the failure.
+- [x] Invoices through an ERP: an optional setting to require CPF/CNPJ at checkout, the
+  `invoice_data` grant and the `record_invoice` action for `integration` plugins, the invoice on the
+  order in the Admin, the customer's page, the API and MCP, and an e-mail when it is authorized. The
+  core never issues invoices.
 
 ## Phase 7 · Complete default storefront
 

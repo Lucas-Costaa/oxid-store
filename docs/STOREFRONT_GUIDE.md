@@ -171,6 +171,11 @@ signs in with the e-mail code or Google, or sets a new password with "forgot pas
 
 ---
 
+### CPF/CNPJ and invoices
+
+- When a payment method has `requires_document: true`, collect `customer_name` and `customer_document` at checkout. It is true when the gateway needs them or the store setting `require_customer_document` (also in `GET /settings`) is on. The server checks the digits.
+- `GET /orders` and `GET /orders/{id}` return `invoice`: `null`, or `{ status, number, series, access_key, danfe_url, xml_url, updated_at }` with `status` `authorized` or `canceled`. Show the links of an authorized invoice on the order page.
+
 ## Search Engines and AI Answer Engines
 
 A theme served by OxidStore stays a static build. On every page request the core writes into its
@@ -257,6 +262,7 @@ example `order.paid`, `order.shipped`, `downloads` and `password_reset`.
   holds the tracking code or the download links; if a file does not place it, the core adds it at the
   end so it never gets lost.
   Besides received, paid, shipped, delivered and canceled, customers get `order.processing`,
+  `order.invoice` (the invoice number, key and links arrive in `{extra}`),
   `order.returned` and `order.refunded` (variables `{order}`, `{total}`, `{refund}`, `{order_link}`).
 - Inside an attribute such as `href`, use the `_attr` form (`{link_attr}`): the value is only escaped, not turned into a link.
 - The core only replaces variables, and the values are escaped. No code in a template runs.

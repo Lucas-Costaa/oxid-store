@@ -4,7 +4,10 @@
 
 use serde_json::Value;
 
-use crate::services::mail::{Email, Item, Tpl};
+use crate::services::{
+    invoices::InvoiceView,
+    mail::{Email, Item, Tpl},
+};
 
 const REFUND_VARS: &[&str] = &["order", "total", "refund", "order_link"];
 const ORDER_VARS: &[&str] =
@@ -128,6 +131,16 @@ pub const TEMPLATES: &[Template] = &[
             "Olá!\n\nRecebemos de volta os produtos do pedido {order}.\n\n{items}\n\nAcompanhe o pedido:\n{order_link}",
             "¡Hola!\n\nRecibimos de vuelta los productos del pedido {order}.\n\n{items}\n\nSiga su pedido:\n{order_link}",
             "Hello!\n\nThe products of order {order} are back with us.\n\n{items}\n\nFollow your order:\n{order_link}",
+        ],
+    },
+    Template {
+        key: "order.invoice",
+        vars: ORDER_VARS,
+        subject: ["Nota fiscal do pedido {order}", "Factura del pedido {order}", "Invoice for order {order}"],
+        body: [
+            "Olá!\n\nA nota fiscal do pedido {order} foi emitida.\n\n{items}\n\n{totals}\n\nAcompanhe o pedido:\n{order_link}",
+            "¡Hola!\n\nSe emitió la factura del pedido {order}.\n\n{items}\n\n{totals}\n\nSiga su pedido:\n{order_link}",
+            "Hello!\n\nThe invoice for order {order} was issued.\n\n{items}\n\n{totals}\n\nFollow your order:\n{order_link}",
         ],
     },
     Template {
@@ -512,6 +525,30 @@ pub fn payment_text(language: Language, method: Option<&str>) -> String {
     format!("{label}: {name}")
 }
 
+/// The number, key and links of an invoice, added after the text of the message.
+pub fn invoice_text(language: Language, invoice: &InvoiceView) -> String {
+    let mut lines = Vec::new();
+    if let Some(number) = &invoice.number {
+        let label = language.pick("Nota fiscal nº", "Factura n.º", "Invoice no.");
+        let series = language.pick("série", "serie", "series");
+        lines.push(match &invoice.series {
+            Some(value) => format!("{label} {number}, {series} {value}"),
+            None => format!("{label} {number}"),
+        });
+    }
+    if let Some(key) = &invoice.access_key {
+        let label = language.pick("Chave de acesso", "Clave de acceso", "Access key");
+        lines.push(format!("{label}: {key}"));
+    }
+    if let Some(url) = &invoice.danfe_url {
+        lines.push(format!("DANFE (PDF): {url}"));
+    }
+    if let Some(url) = &invoice.xml_url {
+        lines.push(format!("XML: {url}"));
+    }
+    lines.join("\n")
+}
+
 /// `None` for statuses that do not deserve a message. `{items}` comes from `items`.
 pub fn order_update(
     language: Language,
@@ -530,6 +567,7 @@ pub fn order_update(
         "processing" => "order.processing",
         "returned" => "order.returned",
         "refunded" => "order.refunded",
+        "invoiced" => "order.invoice",
         _ => return None,
     };
     vars.push(("items", items_text(&items)));

@@ -267,7 +267,18 @@ export interface ConversationPage {
   awaiting_total: number
 }
 
+export interface OrderInvoice {
+  status: 'pending' | 'authorized' | 'rejected' | 'canceled'
+  number: string | null
+  series: string | null
+  access_key: string | null
+  danfe_url: string | null
+  xml_url: string | null
+  updated_at: string
+}
+
 export interface OrderDetail {
+  invoice?: OrderInvoice | null
   id: string
   order_number: string
   external_id: string | null
@@ -317,6 +328,8 @@ export interface PluginManifest {
     schedule_minutes?: number
     actions: string[]
     order_details: boolean
+    invoice_data?: boolean
+    oauth_callback?: boolean
   }
   capabilities?: {
     storage?: { max_kb: number }
@@ -505,6 +518,7 @@ export interface StoreSettings {
   show_cookie_notice: boolean
   customer_messages_enabled: boolean
   reviews_enabled: boolean
+  require_customer_document: boolean
   whatsapp_number: string | null
   price_request_url: string | null
   customer_login_mode: string

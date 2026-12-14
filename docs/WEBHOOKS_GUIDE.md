@@ -24,6 +24,7 @@ Subscriptions can specify one or more event types, or `["*"]` to receive all dom
 | `return.requested` | `return` | A return is opened. `data`: `order_id`, `order_number`, `status`, `return_code`, `restocked`. |
 | `return.updated` | `return` | A return is approved, rejected, received, canceled or changed. Same `data`. |
 | `refund.updated` | `refund` | A refund is recorded or closed. `data`: `order_id`, `return_id`, `amount_cents`, `method`, `status`. |
+| `invoice.updated` | `invoice` | The invoice of an order is recorded or changed. `data`: `order_id`, `order_number`, `status`, `number`, `series`, `became_authorized`. No key or links: read the order. |
 | `webhook.test` | `webhook_subscription` | Synthetic test event sent via the Admin UI or `POST /api/v1/admin/webhooks/{id}/test` |
 
 > **Money Rule:** Every monetary value in event payloads (`subtotal_cents`, `shipping_cents`, `discount_cents`, `total_cents`, `unit_price_cents`) is an integer in cents (`i64`).

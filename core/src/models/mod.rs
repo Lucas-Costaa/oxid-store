@@ -12,6 +12,7 @@ pub mod catalog_imports;
 pub mod collection_products;
 pub mod collections;
 pub mod consent_records;
+pub mod order_invoices;
 pub mod coupon_scopes;
 pub mod customer_addresses;
 pub mod discounts;

@@ -103,6 +103,9 @@ Every third-party plugin executes inside an isolated **Extism WebAssembly sandbo
 - No action moves money or approves a return.
 - `order_details` shares customer e-mail and address with the plugin, which may send them to the
   domains in `permissions`. Install only plugins you trust and name them in your privacy policy.
+- `invoice_data` also shares the CPF or CNPJ. It is approved on its own, and limits the plugin to the
+  exact hosts the owner approved. An `oauth_callback` address is public: the plugin checks `state`.
+  Plugin storage keys that start with `secret:` are encrypted in the database.
 - The inbound webhook address is public; the plugin must verify the sender.
 
 ---

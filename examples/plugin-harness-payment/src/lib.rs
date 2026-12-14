@@ -8,7 +8,7 @@
 //! Installments: the same code is packaged twice. `manifest.json` (slug `harness-payment`) does not
 //! declare `supports_installments`; `manifest.installments.json` (slug `harness-payment-installments`)
 //! does. The plugin echoes `order.installments` and `order.installment_fee_cents` back in the
-//! payload (`installments`, `installment_fee_cents`, `installments_received`), so a scenario can
+//! payload (`installments`, `installment_fee_cents`, `installments_received`, `document_received`), so a scenario can
 //! check that the core really passed them (or, for the first package, did not).
 use extism_pdk::*;
 use serde::Deserialize;
@@ -23,6 +23,8 @@ struct Input {
 
 #[derive(Deserialize)]
 struct Order {
+    #[serde(default)]
+    customer_document: Option<String>,
     order_number: String,
     total_cents: i64,
     #[serde(default)]
@@ -60,6 +62,7 @@ pub fn create_payment(input: String) -> FnResult<String> {
         "installments": input.order.installments.unwrap_or(1),
         "installment_fee_cents": input.order.installment_fee_cents.unwrap_or(0),
         "installments_received": input.order.installments.is_some(),
+        "document_received": input.order.customer_document.is_some(),
     });
     Ok(json!({
         "external_id": external_id,

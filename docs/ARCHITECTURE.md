@@ -50,7 +50,7 @@ flowchart LR
   - `StorageProvider` (media upload/delete; native `local-storage` fallback or S3/R2/MinIO Wasm plugin)
 
 ### 5. Domain Event Outbox & Outbound Webhooks
-- Domain events (`order.created`, `order.paid`, `order.status_changed`, `order.canceled`, `stock.changed`, `product.created`, `product.updated`, `product.deleted`, `customer.created`, `customer.deleted`, `shipment.updated`, `return.requested`, `return.updated`, `refund.updated`) are written to `domain_events` inside the **same database transaction** as the mutation that caused them.
+- Domain events (`invoice.updated`, `order.created`, `order.paid`, `order.status_changed`, `order.canceled`, `stock.changed`, `product.created`, `product.updated`, `product.deleted`, `customer.created`, `customer.deleted`, `shipment.updated`, `return.requested`, `return.updated`, `refund.updated`) are written to `domain_events` inside the **same database transaction** as the mutation that caused them.
 - `integration` plugins get their own job queue (`plugin_jobs`), filled in the dispatch transaction and run outside it with retries. They change the store only through validated actions.
 - After-sales data (shipments, returns, refunds) lives in the core. Refunds of one order never add up to more than its total.
 - A background worker (`WebhookDispatcherInitializer`) drains `domain_events` with `FOR UPDATE SKIP LOCKED` through the `EventSubscriber` trait (allowing future integration plugins to consume the same queue alongside outbound webhooks).

@@ -2173,6 +2173,7 @@ mod tests {
                 unit_cost_cents: Some(4321),
                 created_at: now,
             }],
+            invoice: None,
             awaiting_reply: false,
             unread_from_staff: 0,
             created_at: now,

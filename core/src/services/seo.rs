@@ -924,6 +924,7 @@ mod tests {
             show_cookie_notice: false,
             customer_messages_enabled: false,
             reviews_enabled: false,
+            require_customer_document: false,
             whatsapp_number: None,
             price_request_url: None,
             customer_login_mode: "password".into(),

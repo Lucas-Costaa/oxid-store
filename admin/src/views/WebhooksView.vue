@@ -28,6 +28,7 @@ const DOMAIN_EVENTS = [
   'return.requested',
   'return.updated',
   'refund.updated',
+  'invoice.updated',
 ] as const
 
 const DELIVERY_STATUSES = ['delivered', 'retrying', 'pending', 'processing', 'failed'] as const

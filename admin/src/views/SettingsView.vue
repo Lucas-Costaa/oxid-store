@@ -56,6 +56,7 @@ const storeForm = reactive({
   shipping_origin_zip: '',
   allow_ai_crawlers: true,
   customer_messages_enabled: true,
+  require_customer_document: false,
   price_request_url: '',
   customer_login_mode: 'password',
   alert_digest_enabled: true,
@@ -191,6 +192,7 @@ async function loadStoreSettings() {
     storeForm.shipping_origin_zip = s.shipping_origin_zip || ''
     storeForm.allow_ai_crawlers = s.allow_ai_crawlers
     storeForm.customer_messages_enabled = s.customer_messages_enabled
+    storeForm.require_customer_document = s.require_customer_document
     storeForm.price_request_url = s.price_request_url ?? ''
     storeForm.customer_login_mode = s.customer_login_mode
     storeForm.alert_digest_enabled = s.alert_digest_enabled
@@ -224,6 +226,7 @@ async function saveStoreSettings() {
         shipping_origin_zip: storeForm.shipping_origin_zip,
         allow_ai_crawlers: storeForm.allow_ai_crawlers,
         customer_messages_enabled: storeForm.customer_messages_enabled,
+        require_customer_document: storeForm.require_customer_document,
         price_request_url: storeForm.price_request_url,
         customer_login_mode: storeForm.customer_login_mode,
         alert_digest_enabled: storeForm.alert_digest_enabled,
@@ -492,6 +495,14 @@ onMounted(async () => {
               <option value="code">{{ t('set.loginModeCode') }}</option>
             </select>
             <p class="muted" style="margin: 0; font-size: 13px">{{ t('set.loginModeHint') }}</p>
+          </div>
+
+          <div class="field-wrap">
+            <label class="ob-row" style="gap: 8px; font-size: 14px">
+              <input v-model="storeForm.require_customer_document" type="checkbox" />
+              {{ t('settings.requireDocument') }}
+            </label>
+            <p class="muted" style="margin: 0; font-size: 13px">{{ t('settings.requireDocumentHelp') }}</p>
           </div>
 
           <div class="field-wrap">

@@ -24,6 +24,7 @@ As assinaturas podem especificar um ou mais tipos de evento, ou `["*"]` para rec
 | `return.requested` | `return` | Uma devolução é aberta. `data`: `order_id`, `order_number`, `status`, `return_code`, `restocked`. |
 | `return.updated` | `return` | Uma devolução é aprovada, rejeitada, recebida, cancelada ou alterada. Mesmo `data`. |
 | `refund.updated` | `refund` | Um reembolso é registrado ou encerrado. `data`: `order_id`, `return_id`, `amount_cents`, `method`, `status`. |
+| `invoice.updated` | `invoice` | A nota fiscal de um pedido é gravada ou alterada. `data`: `order_id`, `order_number`, `status`, `number`, `series`, `became_authorized`. Sem chave nem links: consulte o pedido. |
 | `webhook.test` | `webhook_subscription` | Evento de teste sintético enviado pela interface do Admin ou por `POST /api/v1/admin/webhooks/{id}/test` |
 
 > **Regra do Dinheiro:** Todo valor monetário nos payloads dos eventos (`subtotal_cents`, `shipping_cents`, `discount_cents`, `total_cents`, `unit_price_cents`) é um inteiro em centavos (`i64`).

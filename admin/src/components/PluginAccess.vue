@@ -9,7 +9,8 @@ const props = defineProps<{ manifest: PluginManifest; newGrants?: string[] }>()
 const readsCustomerData = computed(
   () =>
     (props.manifest.capabilities?.read ?? []).some((r) => r === 'carts' || r === 'orders') ||
-    !!props.manifest.integration?.order_details,
+    !!props.manifest.integration?.order_details ||
+    !!props.manifest.integration?.invoice_data,
 )
 
 const hosts = computed(() => props.manifest.permissions)
@@ -22,6 +23,12 @@ const rows = computed(() => {
   }
   if (props.manifest.integration?.order_details) {
     list.push({ key: 'data:order_details', text: t('as.grant.order_details') })
+  }
+  if (props.manifest.integration?.invoice_data) {
+    list.push({ key: 'data:invoice', text: t('as.grant.invoice_data') })
+  }
+  if (props.manifest.integration?.oauth_callback) {
+    list.push({ key: 'inbound:oauth_callback', text: t('as.grant.oauth_callback') })
   }
   if (caps?.storage) {
     list.push({ key: 'capability:storage', text: t('access.storage', { kb: caps.storage.max_kb }) })

@@ -216,6 +216,15 @@ export interface LicenseKeyView {
   revoked: boolean
 }
 
+export interface OrderInvoice {
+  status: 'authorized' | 'canceled'
+  number: string | null
+  series: string | null
+  access_key: string | null
+  danfe_url: string | null
+  xml_url: string | null
+}
+
 export interface OrderDetail {
   customer_name?: string | null
   id: string
@@ -234,6 +243,8 @@ export interface OrderDetail {
   payment_payload: Record<string, unknown>
   items: OrderItem[]
   license_keys?: LicenseKeyView[]
+  /** Set once an ERP recorded an authorized or canceled invoice. */
+  invoice?: OrderInvoice | null
   reservation_expires_at?: string | null
   shipping_address: Record<string, unknown>
   unread_from_staff: number
@@ -261,6 +272,7 @@ export interface StoreSettings {
   shipping_origin_zip?: string | null
   show_cookie_notice?: boolean
   customer_messages_enabled?: boolean
+  require_customer_document?: boolean
   whatsapp_number?: string | null
   price_request_url?: string | null
   customer_login_mode?: string
