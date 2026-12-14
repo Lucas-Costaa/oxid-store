@@ -115,6 +115,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md), the [Contributor License Agreement](./
 
 ## Documentation
 
+Project website: [**oxidstore.com.br**](https://oxidstore.com.br/en/) ([português](https://oxidstore.com.br/)).
+
 Browse the full documentation portal on [**docs.oxidstore.com.br**](https://docs.oxidstore.com.br/) or read the Markdown sources in [`docs/`](./docs/README.md):
 
 - [**Documentation Index**](./docs/README.md) — Overview of all 4 user journeys (Store Owner, Storefront Dev, Plugin Author, Core Contributor).

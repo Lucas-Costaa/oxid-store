@@ -1,8 +1,10 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig, type DefaultTheme } from 'vitepress'
+import { PAGES, SITE, headFor, llmsTxt, locate } from './seo'
 import { searchLocalesFix } from './searchLocales'
 
 const EDIT = 'https://github.com/oxid-store/oxid-store/edit/main/docs/:path'
-const SITE = 'https://docs.oxidstore.com.br'
 
 type Dict = {
   home: string
@@ -107,7 +109,10 @@ export default defineConfig({
   title: 'OxidStore',
   appearance: 'force-dark',
   ignoreDeadLinks: true,
-  lastUpdated: false,
+  // Also gives the sitemap its <lastmod>. The docs workflow checks out full history.
+  lastUpdated: true,
+  cleanUrls: true,
+  sitemap: { hostname: SITE },
 
   vite: { plugins: [searchLocalesFix()] },
 
@@ -146,6 +151,7 @@ export default defineConfig({
           message: 'OXIDSTORE · RUST · LOCO.RS · EXTISM WASM · MCP NATIVO',
           copyright: 'Plataforma de e-commerce open source',
         },
+        lastUpdated: { text: 'Atualizado em' },
         darkModeSwitchLabel: 'Aparência',
         lightModeSwitchTitle: 'Mudar para o tema claro',
         darkModeSwitchTitle: 'Mudar para o tema escuro',
@@ -182,6 +188,7 @@ export default defineConfig({
         returnToTopLabel: 'Return to top',
         langMenuLabel: 'Change language',
         skipToContentLabel: 'Skip to content',
+        lastUpdated: { text: 'Last updated' },
       },
     },
   },
@@ -239,22 +246,25 @@ export default defineConfig({
     outline: { level: [2, 3] },
   },
 
-  transformHead({ pageData }) {
+  transformHead({ pageData, title, description }) {
     // relativePath is the published (rewritten) path: en/X.md or X.md
-    const rel = pageData.relativePath
-    if (rel === '404.md') return []
-    const name = (rel.startsWith('en/') ? rel.slice(3) : rel).replace(/\.md$/, '')
-    const tail = name === 'index' ? '/' : `/${name}`
-    const ptUrl = `${SITE}${tail}`
-    const enUrl = `${SITE}/en${tail === '/' ? '/' : tail}`
-    return [
-      ['link', { rel: 'alternate', hreflang: 'pt-BR', href: ptUrl }],
-      ['link', { rel: 'alternate', hreflang: 'en', href: enUrl }],
-      ['link', { rel: 'alternate', hreflang: 'x-default', href: ptUrl }],
-    ]
+    return headFor(pageData.relativePath, pageData.title || title, description)
+  },
+
+  buildEnd({ outDir }) {
+    writeFileSync(join(outDir, 'llms.txt'), llmsTxt())
   },
 
   transformPageData(pageData) {
+    const { lang, name } = locate(pageData.relativePath)
+    const seo = PAGES[name]?.[lang]
+    if (seo) {
+      pageData.title = seo.title
+      pageData.description = seo.description
+      // No "| OxidStore" suffix on titles that already name the product.
+      if (seo.title.includes('OxidStore')) pageData.titleTemplate = false
+    }
+
     // Frontmatter links (home hero/features) of English pages: add /en prefix.
     if (!pageData.relativePath.startsWith('en/')) return
     const fm = pageData.frontmatter
