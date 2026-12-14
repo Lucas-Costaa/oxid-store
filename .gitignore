@@ -21,3 +21,7 @@
 .DS_Store
 /assets/logo-concepts/
 /scripts/harness/.build/
+
+# Local developer tools
+/graphify-out/
+/.claude/
