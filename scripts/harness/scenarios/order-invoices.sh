@@ -119,6 +119,8 @@ expect_jq "amounts in cents and the payment method" '.seen.invoice_data | .total
 expect_jq "items with SKU, title, quantity, price, NCM and GTIN" '.seen.invoice_data.items[0] | .sku!=null and .title!=null and .quantity==2 and .unit_price_cents==4990 and .ncm=="61091000" and .gtin=="7891234567895"'
 external_id_set() { api GET "/api/v1/admin/orders/$ERP_ORDER"; [ "$(jqb '.external_id')" = "erp-$ERP_ORDER" ]; }
 ok "the ERP order id is stored on the order" wait_for external_id_set
+note_shown() { api GET /api/v1/admin/plugin-jobs/harness-erp; [ "$(jqb '[.[]|select(.last_error=="kept by the harness ERP")]|length > 0')" = true ]; }
+ok "the plugin's note shows with the event" wait_for note_shown
 
 act() { erp "$(jq -nc --arg o "$ERP_ORDER" --argjson i "$1" '{actions:[$i + {type:"record_invoice",order_id:$o}]}')"; }
 act "$(invoice_json "{\"danfe_url\":\"http://erp.harness.invalid/a.pdf\"}")"

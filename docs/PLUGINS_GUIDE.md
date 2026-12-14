@@ -289,7 +289,8 @@ access when installing, and again when an update asks for more.
 - `on_event`
   - **Input:** `{ "event": { "id", "type", "created_at", "entity_type", "entity_id", "data" }, "order": { ... }, "config": { ... } }`
   - **Output:** `{ "ok": true, "actions": [ ... ] }`. With `"ok": false` and `"error"` the event is
-    retried up to 5 times with growing delays.
+    retried up to 5 times with growing delays. An optional `"note"` (up to 500 characters, no personal
+    data) is shown with the event in the plugin page of the Admin.
   - Delivery is **at least once**. Make your actions safe to repeat.
 - `on_webhook`, called by `POST /api/v1/webhooks/plugins/{slug}`
   - **Input:** `{ "headers": { ... }, "query": { ... }, "body": "raw text", "config": { ... } }`

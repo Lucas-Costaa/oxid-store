@@ -42,7 +42,7 @@ pub fn on_event(input: String) -> FnResult<String> {
             "xml_url": "https://erp.harness.invalid/xml/7.xml"
         }));
     }
-    Ok(json!({ "ok": true, "actions": actions }).to_string())
+    Ok(json!({ "ok": true, "actions": actions, "note": "kept by the harness ERP" }).to_string())
 }
 
 #[plugin_fn]

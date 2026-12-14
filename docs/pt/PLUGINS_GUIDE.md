@@ -291,6 +291,8 @@ dados na instalação, e de novo quando uma atualização pede mais.
   - **Entrada:** `{ "event": { "id", "type", "created_at", "entity_type", "entity_id", "data" }, "order": { ... }, "config": { ... } }`
   - **Saída:** `{ "ok": true, "actions": [ ... ] }`. Com `"ok": false` e `"error"`, o evento é
     repetido até 5 vezes, com intervalos crescentes.
+    Um `"note"` opcional (até 500 caracteres, sem dados pessoais) aparece junto do evento na página do
+    plugin no Admin.
   - A entrega é **pelo menos uma vez**. Faça suas ações serem seguras para repetição.
 - `on_webhook`, chamado por `POST /api/v1/webhooks/plugins/{slug}`
   - **Entrada:** `{ "headers": { ... }, "query": { ... }, "body": "raw text", "config": { ... } }`

@@ -175,7 +175,12 @@ struct PluginOutput {
     status: Option<u16>,
     #[serde(default)]
     response: Option<Value>,
+    /// Something the owner should read, shown with the event in the plugin page.
+    #[serde(default)]
+    note: Option<String>,
 }
+
+const NOTE_CHARS: usize = 500;
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -414,7 +419,11 @@ async fn run_job(ctx: &AppContext, job: &plugin_jobs::Model) -> Result<Vec<Strin
                 .unwrap_or("plugin reported a failure"),
         ));
     }
-    Ok(apply(ctx, &plugin, output.actions).await)
+    let mut lines = apply(ctx, &plugin, output.actions).await;
+    if let Some(note) = output.note.filter(|n| !n.trim().is_empty()) {
+        lines.insert(0, note.trim().chars().take(NOTE_CHARS).collect());
+    }
+    Ok(lines)
 }
 
 /// Pega um lote de trabalhos vencidos, empurrando o próximo horário para que outro processo não os
