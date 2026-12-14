@@ -130,6 +130,12 @@ Sem os pacotes de plugin, os cenários que dependem deles imprimem `SKIP` com o 
 dos workflows do GitHub; para rodá-lo no CI, inicie o serviço Postgres e depois chame `up.sh`,
 `scenarios/run-all.sh` e `down.sh` em um único job (o código de saída é diferente de zero quando um cenário falha).
 
+### Opcional: grafo do código
+
+Se você usa o [graphify](https://github.com/safishamsi/graphify), `graphify update .` monta um grafo
+local do código, e `graphify query "<pergunta>"` faz buscas nele. A saída em `graphify-out/` é
+ignorada pelo git: cada pessoa gera a sua. Nada no projeto depende dele.
+
 ---
 
 ## 5. Convenções de engenharia {#_5-engineering-conventions}
