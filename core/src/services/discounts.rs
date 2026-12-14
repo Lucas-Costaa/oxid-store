@@ -13,7 +13,7 @@ use crate::{
     models::{collection_products, collections, coupon_scopes, discounts, orders, product_tags, products},
     services::{
         audit::{self, AuditActor},
-        catalog::slugify,
+        catalog::{legacy_slugify, slugify},
     },
 };
 
@@ -184,7 +184,12 @@ pub async fn load_lines<C: ConnectionTrait>(db: &C, items: &[(Uuid, i64)]) -> Re
         .all(db)
         .await?
     {
-        tags.entry(row.product_id).or_default().insert(row.slug);
+        // A coupon scope saved before accents were folded holds the old form of the slug.
+        tags.entry(row.product_id).or_default().extend([
+            slugify(&row.name),
+            legacy_slugify(&row.name),
+            row.slug,
+        ]);
     }
     let mut cols: HashMap<Uuid, HashSet<Uuid>> = HashMap::new();
     for row in collection_products::Entity::find()
