@@ -4,8 +4,13 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Added
+
+- Product sync from an ERP: integration plugins get the `upsert_product` action. A known SKU gets the new price, cost, GTIN, NCM, weight and size; an unknown one becomes a draft product, or a variant of the product of its `parent_sku`. It is a grant of its own, approved by the owner.
+
 ### Fixed
 
+- `set_variant_stock` accepts the SKU in any case.
 - Accented names keep their letters in addresses: "Acessórios" becomes `acessorios` instead of
   `acess-rios`. Addresses already saved do not change.
 

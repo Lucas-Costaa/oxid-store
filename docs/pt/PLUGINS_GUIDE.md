@@ -311,9 +311,12 @@ Ações (no máximo 50 por chamada; cada uma é validada e gravada no log de aud
 | `update_return` | `return_id`, `return_code?`, `return_url?`, `status?` | Adiciona dados de logística reversa. O único status que um plugin pode definir é `received`. |
 | `set_order_external_id` | `order_id`, `external_id` | Guarda o id do pedido no seu sistema. |
 | `set_variant_stock` | `sku`, `stock_quantity` | Define o estoque físico. |
+| `upsert_product` | `sku`, `title?`, `parent_sku?`, `variant_title?`, `price_cents?`, `cost_cents?`, `ncm?`, `gtin?`, `weight_grams?`, `length_cm?`, `width_cm?`, `height_cm?` | SKU conhecido: atualiza preço, custo, GTIN, peso, medidas e o NCM do produto; títulos, descrição e situação ficam como estão na loja. SKU novo (exige `price_cents`): entra no produto do seu `parent_sku`, ainda sem estoque; senão cria um produto em **rascunho** (exige `title`). Preço zero é recusado; medida zero é ignorada. |
 | `record_invoice` | `order_id`, `status`, `number?`, `series?`, `access_key?`, `danfe_url?`, `xml_url?` | Grava a nota fiscal do pedido (veja abaixo). |
 
-Não existe ação que movimente dinheiro, aprove uma devolução ou altere preços. Uma ação recusada é
+Não existe ação que movimente dinheiro, aprove uma devolução ou publique um produto. Uma variante nova de um
+produto já publicado aparece junto dele, sem estoque. Só `upsert_product`
+altera preços, e o dono a aprova como qualquer outra ação. Uma ação recusada é
 registrada em log e exibida junto com o evento na página do plugin no Admin. Cada chamada tem os mesmos
 limites de tempo e memória que todo plugin (10 segundos, 64 MB).
 
