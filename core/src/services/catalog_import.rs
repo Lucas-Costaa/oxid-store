@@ -503,7 +503,11 @@ fn existing_product<'a>(snapshot: &'a Snapshot, row: &Row) -> Option<&'a product
         }
     }
     let slug = catalog::slugify(row.title.as_deref()?);
-    snapshot.products.values().find(|p| p.slug == slug)
+    let legacy = catalog::legacy_slugify(row.title.as_deref()?);
+    snapshot
+        .products
+        .values()
+        .find(|p| p.slug == slug || p.slug == legacy)
 }
 
 /// A prévia: o que cada linha faria com a loja como ela está agora.
