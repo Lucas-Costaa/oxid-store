@@ -507,12 +507,36 @@ pub struct UpdateVariantInput {
     pub stock_reason: Option<String>,
 }
 
+/// Plain letter for the accented Latin letters, so "Acessórios" becomes `acessorios`, not `acess-rios`.
+fn fold_accent(ch: char) -> char {
+    match ch {
+        'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'Á' | 'À' | 'Â' | 'Ã' | 'Ä' | 'Å' => 'a',
+        'ç' | 'Ç' => 'c',
+        'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => 'i',
+        'ñ' | 'Ñ' => 'n',
+        'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => 'u',
+        'ý' | 'ÿ' | 'Ý' => 'y',
+        other => other,
+    }
+}
+
 pub fn slugify(input: &str) -> String {
+    slug_with(input, fold_accent)
+}
+
+/// The form written before accents were folded. Rows saved then still carry it, so lookups accept it.
+pub fn legacy_slugify(input: &str) -> String {
+    slug_with(input, |ch| ch)
+}
+
+fn slug_with(input: &str, fold: fn(char) -> char) -> String {
     let mut slug = String::new();
     let mut prev_dash = false;
 
     for ch in input.trim().chars() {
-        let lower = ch.to_ascii_lowercase();
+        let lower = fold(ch).to_ascii_lowercase();
         if lower.is_ascii_alphanumeric() {
             slug.push(lower);
             prev_dash = false;
@@ -1941,6 +1965,14 @@ pub async fn delete_product_image(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn slugify_folds_accents() {
+        assert_eq!(slugify("Acessórios"), "acessorios");
+        assert_eq!(slugify("Console portátil"), "console-portatil");
+        assert_eq!(slugify("Pão de Açúcar"), "pao-de-acucar");
+        assert_eq!(super::legacy_slugify("Promoção"), "promo-o");
+    }
+
     use chrono::Utc;
     use serde_json::{json, Value};
 

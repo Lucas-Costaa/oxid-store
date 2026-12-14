@@ -2,6 +2,13 @@
 
 Notable changes to OxidStore. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Fixed
+
+- Accented names keep their letters in addresses: "Acessórios" becomes `acessorios` instead of
+  `acess-rios`. Addresses already saved do not change.
+
 ## 0.0.17-beta · 2026-12-13
 
 ### Added
