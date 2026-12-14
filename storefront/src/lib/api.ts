@@ -11,6 +11,8 @@ export interface CollectionDto {
   slug: string
   description: string | null
   position: number
+  parent_id: string | null
+  image_url: string | null
 }
 
 export interface ManufacturerDto {
@@ -296,6 +298,23 @@ export const cart = ref<CartView | null>(null)
 export const customer = ref<PublicUser | null>(null)
 export const storeSettings = ref<StoreSettings | null>(null)
 export const collections = ref<CollectionDto[]>([])
+
+/** The categories right under `parent`; `null` gives the top ones. */
+export const childCollections = (parent: string | null) =>
+  collections.value.filter((c) => (c.parent_id ?? null) === parent)
+
+/** From the top category down to the one above `col`. */
+export function collectionPath(col: CollectionDto): CollectionDto[] {
+  const path: CollectionDto[] = []
+  let parent = col.parent_id
+  while (parent && path.length < 3) {
+    const node = collections.value.find((c) => c.id === parent)
+    if (!node) break
+    path.unshift(node)
+    parent = node.parent_id
+  }
+  return path
+}
 export const manufacturers = ref<ManufacturerDto[]>([])
 /** A coupon from a shared link (`?cupom=CODE`) waiting for items in the cart. */
 export const pendingCoupon = ref<string | null>(localStorage.getItem(PENDING_COUPON_KEY))

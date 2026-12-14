@@ -99,6 +99,8 @@ export interface CollectionModel {
   description: string | null
   position: number
   created_at: string
+  parent_id: string | null
+  image_url: string | null
 }
 
 export interface ManufacturerModel {

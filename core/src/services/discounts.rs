@@ -192,12 +192,16 @@ pub async fn load_lines<C: ConnectionTrait>(db: &C, items: &[(Uuid, i64)]) -> Re
         ]);
     }
     let mut cols: HashMap<Uuid, HashSet<Uuid>> = HashMap::new();
+    // A coupon for a category also covers its subcategories.
+    let tree = collections::Entity::find().all(db).await?;
     for row in collection_products::Entity::find()
         .filter(collection_products::Column::ProductId.is_in(ids))
         .all(db)
         .await?
     {
-        cols.entry(row.product_id).or_default().insert(row.collection_id);
+        let entry = cols.entry(row.product_id).or_default();
+        entry.extend(crate::services::collections::ancestors(&tree, row.collection_id));
+        entry.insert(row.collection_id);
     }
     Ok(items
         .iter()

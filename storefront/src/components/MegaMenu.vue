@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   cheapestVariant,
+  childCollections,
   collections,
   coverImage,
   formatCents,
@@ -83,11 +84,16 @@ onBeforeUnmount(() => {
           <h2 class="text-sm font-semibold text-stone-900 mb-3">Coleções</h2>
           <p v-if="!collections.length" class="text-sm text-stone-500">As coleções da loja aparecem aqui.</p>
           <ul class="grid grid-cols-2 gap-x-4 gap-y-1">
-            <li v-for="col in collections.slice(0, 12)" :key="col.id">
+            <li v-for="col in childCollections(null).slice(0, 12)" :key="col.id">
               <router-link :to="`/c/${col.slug}`" class="block rounded-xl px-3 py-2 -mx-3 hover:bg-stone-100">
                 <span class="block text-sm text-stone-900">{{ col.name }}</span>
                 <span v-if="col.description" class="block text-xs text-stone-500 line-clamp-1">{{ col.description }}</span>
               </router-link>
+              <ul v-if="childCollections(col.id).length" class="mb-2">
+                <li v-for="sub in childCollections(col.id).slice(0, 6)" :key="sub.id">
+                  <router-link :to="`/c/${sub.slug}`" class="block py-1 text-xs text-stone-500 hover:text-stone-900">{{ sub.name }}</router-link>
+                </li>
+              </ul>
             </li>
           </ul>
           <router-link to="/catalog" class="inline-block mt-4 text-sm font-semibold text-red-400 hover:underline">Ver o catálogo completo</router-link>

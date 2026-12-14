@@ -356,7 +356,7 @@ uma vez. O plugin pode oferecer os dois modos e o dono escolhe.
   filtros por tipo e data, e ver onde cada arquivo é usado. Hoje só há busca pelo nome. Também pelo MCP.
 - [ ] Google Drive e outros plugins de integração.
 - [x] Google Merchant Center: nativo, em Admin → Plugins, desligado até o dono ligá-lo.
-- [ ] Árvore de categorias com imagens.
+- [x] Árvore de categorias com imagens.
 - [x] Exportação CSV de pedidos, clientes e produtos.
 - [ ] Impostos.
 - [ ] Template oficial de storefront renderizada no servidor.

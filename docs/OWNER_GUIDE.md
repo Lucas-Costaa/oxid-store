@@ -23,7 +23,7 @@ Day-to-day use of an OxidStore shop. To install it, follow the
 - A **product** has one or more **variants**. Price and stock belong to the variant, identified by
   its SKU.
 - Only **active** products show in the store. Drafts are yours to review.
-- **Collections** group products for menus and the home page. **Media** keeps your images.
+- **Collections** are your categories: they group products for menus and the home page. Put one under another (up to three levels) and give it an image; a category page shows what its subcategories hold. **Media** keeps your images.
 - Fill in images, description, weight and dimensions (shipping quotes use them), and NCM and GTIN
   if your invoices need them.
 

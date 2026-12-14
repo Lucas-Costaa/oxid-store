@@ -16,19 +16,43 @@ const order = ref<SortOrder>('asc')
 const editingId = ref<string | null>(null)
 const busy = ref(false)
 
-const form = reactive({ name: '', description: '', position: 0 })
-const edit = reactive({ name: '', description: '', position: 0 })
+const form = reactive({ name: '', description: '', position: 0, parentId: '', imageUrl: '' })
+const edit = reactive({ name: '', description: '', position: 0, parentId: '', imageUrl: '' })
 
 const byPosition = (a: CollectionModel, b: CollectionModel) =>
   a.position - b.position || a.name.localeCompare(b.name)
 
-const rows = computed(() => {
-  const list = [...collections.value]
+type Row = CollectionModel & { depth: number }
+
+/** The tree read top to bottom: each collection followed by what is under it. */
+const rows = computed<Row[]>(() => {
   const dir = order.value === 'asc' ? 1 : -1
-  if (sort.value === 'name') list.sort((a, b) => dir * a.name.localeCompare(b.name))
-  else list.sort((a, b) => dir * byPosition(a, b))
-  return list
+  const compare = (a: CollectionModel, b: CollectionModel) =>
+    dir * (sort.value === 'name' ? a.name.localeCompare(b.name) : byPosition(a, b))
+  const walk = (parent: string | null, depth: number): Row[] =>
+    collections.value
+      .filter((c) => (c.parent_id ?? null) === parent)
+      .sort(compare)
+      .flatMap((c) => [{ ...c, depth }, ...walk(c.id, depth + 1)])
+  return walk(null, 0)
 })
+
+const siblings = (col: CollectionModel) =>
+  collections.value.filter((c) => (c.parent_id ?? null) === (col.parent_id ?? null)).sort(byPosition)
+
+const isLast = (col: CollectionModel) => siblings(col).at(-1)?.id === col.id
+const isFirst = (col: CollectionModel) => siblings(col)[0]?.id === col.id
+
+/** Where a collection may go: anywhere but under itself. The server checks the depth. */
+function parentOptions(self: string | null): Row[] {
+  const blocked = new Set<string>()
+  for (const row of rows.value) {
+    if (row.id === self || (row.parent_id && blocked.has(row.parent_id))) blocked.add(row.id)
+  }
+  return rows.value.filter((r) => !blocked.has(r.id) && r.depth < 2)
+}
+
+const indent = (depth: number) => '— '.repeat(depth)
 
 const canReorder = computed(() => sort.value === 'position' && order.value === 'asc' && !editingId.value && !busy.value)
 
@@ -60,10 +84,14 @@ async function createCollection() {
         name: form.name,
         description: form.description || null,
         position: Number(form.position),
+        parent_id: form.parentId || null,
+        image_url: form.imageUrl || null,
       }),
     })
     form.name = ''
     form.description = ''
+    form.parentId = ''
+    form.imageUrl = ''
     showSuccess(t('collections.created'))
     await loadCollections()
   } catch (err) {
@@ -76,6 +104,8 @@ function startEdit(col: CollectionModel) {
   edit.name = col.name
   edit.description = col.description ?? ''
   edit.position = col.position
+  edit.parentId = col.parent_id ?? ''
+  edit.imageUrl = col.image_url ?? ''
 }
 
 function cancelEdit() {
@@ -92,6 +122,8 @@ async function saveEdit(col: CollectionModel) {
         name: edit.name,
         description: edit.description,
         position: Number(edit.position) || 0,
+        parent_id: edit.parentId || null,
+        image_url: edit.imageUrl,
       }),
     })
     editingId.value = null
@@ -104,9 +136,9 @@ async function saveEdit(col: CollectionModel) {
   }
 }
 
-/** Move one row up/down: renumber everything 0..n-1 in current order, then swap. */
+/** Move one row among its siblings: swap, then renumber them 0..n-1. */
 async function move(col: CollectionModel, delta: -1 | 1) {
-  const list = [...collections.value].sort(byPosition)
+  const list = siblings(col)
   const i = list.findIndex((c) => c.id === col.id)
   const j = i + delta
   if (i < 0 || j < 0 || j >= list.length) return
@@ -173,6 +205,17 @@ onMounted(loadCollections)
           <label class="label" for="col-new-pos">{{ t('collections.fieldPosition') }}</label>
           <input id="col-new-pos" v-model.number="form.position" type="number" class="field mono" />
         </div>
+        <div class="field-wrap">
+          <label class="label" for="col-new-parent">{{ t('collections.fieldParent') }}</label>
+          <select id="col-new-parent" v-model="form.parentId" class="field">
+            <option value="">{{ t('collections.topLevel') }}</option>
+            <option v-for="c in parentOptions(null)" :key="c.id" :value="c.id">{{ indent(c.depth) }}{{ c.name }}</option>
+          </select>
+        </div>
+        <div class="field-wrap">
+          <label class="label" for="col-new-image">{{ t('collections.fieldImage') }}</label>
+          <input id="col-new-image" v-model="form.imageUrl" :placeholder="t('collections.optional')" class="field" />
+        </div>
         <button type="submit" class="btn btn--primary">{{ t('collections.createBtn') }}</button>
       </form>
     </section>
@@ -196,7 +239,7 @@ onMounted(loadCollections)
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(col, idx) in rows" :key="col.id">
+            <tr v-for="col in rows" :key="col.id">
               <template v-if="editingId === col.id">
                 <td>
                   <input v-model.number="edit.position" type="number" class="field mono col-pos" :aria-label="t('collections.fieldPosition')" />
@@ -204,9 +247,15 @@ onMounted(loadCollections)
                 <td>
                   <input v-model="edit.name" required class="field" :aria-label="t('collections.fieldName')" />
                 </td>
-                <td class="mono muted">{{ col.slug }}</td>
+                <td>
+                  <select v-model="edit.parentId" class="field" :aria-label="t('collections.fieldParent')">
+                    <option value="">{{ t('collections.topLevel') }}</option>
+                    <option v-for="c in parentOptions(col.id)" :key="c.id" :value="c.id">{{ indent(c.depth) }}{{ c.name }}</option>
+                  </select>
+                </td>
                 <td>
                   <input v-model="edit.description" class="field" :aria-label="t('collections.fieldDesc')" />
+                  <input v-model="edit.imageUrl" class="field" :placeholder="t('collections.fieldImage')" :aria-label="t('collections.fieldImage')" />
                 </td>
                 <td class="num">
                   <div class="col-actions">
@@ -219,7 +268,10 @@ onMounted(loadCollections)
               </template>
               <template v-else>
                 <td class="mono muted">{{ col.position }}</td>
-                <td>{{ col.name }}</td>
+                <td :style="{ paddingLeft: `${12 + col.depth * 24}px` }">
+                  <img v-if="col.image_url" :src="col.image_url" alt="" class="col-thumb" />
+                  {{ col.name }}
+                </td>
                 <td class="mono muted">{{ col.slug }}</td>
                 <td class="muted">{{ col.description || '—' }}</td>
                 <td class="num">
@@ -227,7 +279,7 @@ onMounted(loadCollections)
                     <button
                       type="button"
                       class="btn btn--ghost btn--sm"
-                      :disabled="!canReorder || idx === 0"
+                      :disabled="!canReorder || isFirst(col)"
                       :title="canReorder ? t('collections.moveUp') : t('collections.reorderHint')"
                       :aria-label="`${t('collections.moveUp')}: ${col.name}`"
                       @click="move(col, -1)"
@@ -235,7 +287,7 @@ onMounted(loadCollections)
                     <button
                       type="button"
                       class="btn btn--ghost btn--sm"
-                      :disabled="!canReorder || idx === rows.length - 1"
+                      :disabled="!canReorder || isLast(col)"
                       :title="canReorder ? t('collections.moveDown') : t('collections.reorderHint')"
                       :aria-label="`${t('collections.moveDown')}: ${col.name}`"
                       @click="move(col, 1)"
@@ -256,9 +308,9 @@ onMounted(loadCollections)
 </template>
 
 <style scoped>
-.col-form { display: grid; grid-template-columns: 1fr 1fr 120px auto; gap: 14px; align-items: end; }
+.col-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end; }
+.col-thumb { width: 28px; height: 28px; object-fit: cover; margin-right: 8px; vertical-align: middle; }
 .col-scroll { overflow-x: auto; }
 .col-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .col-pos { width: 90px; }
-@media (max-width: 900px) { .col-form { grid-template-columns: 1fr; } }
 </style>

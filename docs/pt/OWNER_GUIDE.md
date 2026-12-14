@@ -23,7 +23,7 @@ Uso do dia a dia de uma loja OxidStore. Para instalar, siga o
 - Um **produto** tem uma ou mais **variantes**. Preço e estoque pertencem à variante, identificada
   pelo SKU.
 - Só produtos **ativos** aparecem na loja. Os rascunhos ficam só para você revisar.
-- As **Coleções** agrupam produtos para menus e para a página inicial. A **Mídia** guarda suas imagens.
+- As **Coleções** são as categorias da loja: agrupam produtos para menus e para a página inicial. Coloque uma dentro de outra (até três níveis) e dê uma imagem a ela; a página da categoria mostra também o que está nas subcategorias. A **Mídia** guarda suas imagens.
 - Preencha imagens, descrição, peso e dimensões (as cotações de frete usam esses dados), e NCM e GTIN
   se suas notas fiscais precisarem.
 

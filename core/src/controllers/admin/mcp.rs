@@ -397,7 +397,9 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
                     "name": { "type": "string" },
                     "slug": { "type": "string" },
                     "description": { "type": "string" },
-                    "position": { "type": "integer", "default": 0 }
+                    "position": { "type": "integer", "default": 0 },
+                    "parent_id": { "type": "string", "description": "Category above this one. Up to three levels." },
+                    "image_url": { "type": "string" }
                 }
             }),
         ),
@@ -786,13 +788,15 @@ pub(crate) fn all_tools() -> Vec<(String, Value)> {
         tool_def(
             "update_collection",
             "catalog",
-            "Updates a collection (name, slug, description, position). Only the fields sent change.",
+            "Updates a collection (name, slug, description, position, parent, image). Only the fields sent change.",
             obj(&["id"], json!({
                 "id": uuid_prop(),
                 "name": { "type": "string" },
                 "slug": { "type": "string" },
                 "description": { "type": "string" },
-                "position": { "type": "integer" }
+                "position": { "type": "integer" },
+                "parent_id": { "type": ["string", "null"], "description": "Category above this one; null moves it to the top. Up to three levels." },
+                "image_url": { "type": "string" }
             })),
         ),
         tool_def(

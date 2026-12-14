@@ -5,6 +5,8 @@ import {
   cart,
   cartTotalCents,
   collections,
+  collectionPath,
+  childCollections,
   customer,
   formatCents,
   loadManufacturers,
@@ -79,6 +81,13 @@ function withClose(action: () => void) {
   close()
   action()
 }
+
+/** Each category followed by what is under it. */
+const treeOrder = computed(() => {
+  const walk = (parent: string | null): typeof collections.value =>
+    childCollections(parent).flatMap((c) => [c, ...walk(c.id)])
+  return walk(null)
+})
 </script>
 
 <template>
@@ -195,7 +204,7 @@ function withClose(action: () => void) {
                 :class="categoriesOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
               >
                 <ul class="overflow-hidden ml-[29px] border-l border-stone-200" :inert="!categoriesOpen">
-                  <li v-for="col in collections" :key="col.id">
+                  <li v-for="col in treeOrder" :key="col.id" :style="{ paddingLeft: `${collectionPath(col).length * 14}px` }">
                     <router-link
                       :to="`/c/${col.slug}`"
                       class="block py-2.5 pl-5 pr-3 text-sm rounded-r-xl transition-colors"

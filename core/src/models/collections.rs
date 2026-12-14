@@ -11,6 +11,9 @@ pub struct Model {
     pub slug: String,
     pub description: Option<String>,
     pub position: i32,
+    /// The category this one sits under.
+    pub parent_id: Option<Uuid>,
+    pub image_url: Option<String>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

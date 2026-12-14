@@ -303,7 +303,12 @@ fn product_image(base: &str, p: &StorefrontProductDetail) -> Option<String> {
     p.images.first().map(|i| absolute(base, &i.url))
 }
 
-fn product_page(base: &str, store: &StoreSettingsDto, p: StorefrontProductDetail) -> PageMeta {
+fn product_page(
+    base: &str,
+    store: &StoreSettingsDto,
+    tree: &[collections::Model],
+    p: StorefrontProductDetail,
+) -> PageMeta {
     let url = format!("{base}/p/{}", p.slug);
     let currency = &store.default_currency;
     let title = p.seo_title.clone().unwrap_or_else(|| p.title.clone());
@@ -362,14 +367,22 @@ fn product_page(base: &str, store: &StoreSettingsDto, p: StorefrontProductDetail
         data["brand"] = json!({ "@type": "Brand", "name": brand });
     }
     let breadcrumbs = p.collections.first().map(|c| {
+        let above = collection_service::ancestors(tree, c.id);
+        let path = above.iter().rev().filter_map(|id| tree.iter().find(|n| n.id == *id)).chain([c]);
+        let mut crumbs = vec![(store.store_name.clone(), format!("{base}/"))];
+        crumbs.extend(path.map(|n| (n.name.clone(), format!("{base}/c/{}", n.slug))));
+        crumbs.push((p.title.clone(), url.clone()));
+        let items: Vec<_> = crumbs
+            .iter()
+            .enumerate()
+            .map(|(i, (name, item))| {
+                json!({ "@type": "ListItem", "position": i + 1, "name": name, "item": item })
+            })
+            .collect();
         json!({
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
-            "itemListElement": [
-                { "@type": "ListItem", "position": 1, "name": store.store_name, "item": format!("{base}/") },
-                { "@type": "ListItem", "position": 2, "name": c.name, "item": format!("{base}/c/{}", c.slug) },
-                { "@type": "ListItem", "position": 3, "name": p.title, "item": url },
-            ]
+            "itemListElement": items,
         })
     });
 
@@ -504,7 +517,10 @@ pub async fn page(ctx: &AppContext, path: &str, theme: &[ThemePage]) -> Result<P
 
     match (first, clean_slug(rest)) {
         ("p", Some(slug)) => match catalog::get_storefront_product_by_slug(ctx, slug).await {
-            Ok(product) => Ok(product_page(&base, &store, product)),
+            Ok(product) => {
+                    let tree = collection_service::list_collections(ctx).await?;
+                    Ok(product_page(&base, &store, &tree, product))
+                }
             Err(Error::NotFound) => Ok(missing()),
             Err(err) => Err(err),
         },
