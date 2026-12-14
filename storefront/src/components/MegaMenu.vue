@@ -85,9 +85,12 @@ onBeforeUnmount(() => {
           <p v-if="!collections.length" class="text-sm text-stone-500">As coleções da loja aparecem aqui.</p>
           <ul class="grid grid-cols-2 gap-x-4 gap-y-1">
             <li v-for="col in childCollections(null).slice(0, 12)" :key="col.id">
-              <router-link :to="`/c/${col.slug}`" class="block rounded-xl px-3 py-2 -mx-3 hover:bg-stone-100">
-                <span class="block text-sm text-stone-900">{{ col.name }}</span>
-                <span v-if="col.description" class="block text-xs text-stone-500 line-clamp-1">{{ col.description }}</span>
+              <router-link :to="`/c/${col.slug}`" class="flex items-center gap-3 rounded-xl px-3 py-2 -mx-3 hover:bg-stone-100">
+                <img v-if="col.image_url" :src="col.image_url" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0" />
+                <span class="min-w-0">
+                  <span class="block text-sm text-stone-900">{{ col.name }}</span>
+                  <span v-if="col.description" class="block text-xs text-stone-500 line-clamp-1">{{ col.description }}</span>
+                </span>
               </router-link>
               <ul v-if="childCollections(col.id).length" class="mb-2">
                 <li v-for="sub in childCollections(col.id).slice(0, 6)" :key="sub.id">

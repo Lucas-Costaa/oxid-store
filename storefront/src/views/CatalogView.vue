@@ -166,7 +166,13 @@ const activeFilters = computed(() => {
     </nav>
 
     <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-stone-200">
-      <div class="space-y-2">
+      <img
+        v-if="activeCollection?.image_url"
+        :src="activeCollection.image_url"
+        alt=""
+        class="w-24 h-24 rounded-2xl object-cover shrink-0"
+      />
+      <div class="space-y-2 lg:mr-auto">
         <p class="label">Catálogo 01</p>
         <div class="flex flex-wrap items-center gap-3">
           <h1 class="text-3xl sm:text-4xl text-stone-900">{{ activeCollection ? activeCollection.name : 'Catálogo completo' }}</h1>

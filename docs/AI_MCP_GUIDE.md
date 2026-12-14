@@ -71,6 +71,8 @@ claude mcp add --transport http oxidstore http://localhost:5150/api/v1/mcp \
 
 Team members, API tokens, plugin installation and removal, storefront theme upload and customer anonymization are intentionally **not** available over MCP: do them in the Admin.
 
+Collections are the category tree: `create_collection` and `update_collection` take `parent_id` (up to three levels) and `image_url` (upload the file with `upload_media` first). A category and a coupon for it include what its subcategories hold.
+
 Tools that delete data (`delete_product`, `delete_variant`, `delete_collection`, `delete_discount`, `delete_manufacturer`, `delete_webhook`) cannot be undone. Ask your agent to confirm with you before using them.
 
 Secret plugin settings are returned as `••••••••`. `toggle_plugin` refuses to enable a plugin with empty required settings. Every MCP write tool call is recorded in the Admin **Audit Log** (`/admin/audit-logs`) under actor type `api_token` (token name and prefix only; raw tokens are never logged).
