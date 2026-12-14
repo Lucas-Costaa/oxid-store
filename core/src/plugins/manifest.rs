@@ -76,11 +76,12 @@ pub struct ConfigField {
 }
 
 /// Ações que um plugin `integration` pode pedir ao core.
-pub const INTEGRATION_ACTIONS: [&str; 5] = [
+pub const INTEGRATION_ACTIONS: [&str; 6] = [
     "upsert_shipment",
     "update_return",
     "set_order_external_id",
     "set_variant_stock",
+    "upsert_product",
     "record_invoice",
 ];
 

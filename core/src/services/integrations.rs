@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::{
     models::{
         domain_events, order_items, orders, plugin_jobs, plugin_schedules,
-        plugins as plugins_model, product_variants, return_requests, shipments,
+        plugins as plugins_model, product_variants, products, return_requests, shipments,
     },
     plugins::{
         crypto, manager,
@@ -207,6 +207,13 @@ enum Action {
         sku: String,
         stock_quantity: i32,
     },
+    UpsertProduct {
+        sku: String,
+        title: Option<String>,
+        price_cents: Option<i64>,
+        ncm: Option<String>,
+        gtin: Option<String>,
+    },
     RecordInvoice {
         order_id: Uuid,
         status: String,
@@ -225,6 +232,7 @@ impl Action {
             Self::UpdateReturn { .. } => "update_return",
             Self::SetOrderExternalId { .. } => "set_order_external_id",
             Self::SetVariantStock { .. } => "set_variant_stock",
+            Self::UpsertProduct { .. } => "upsert_product",
             Self::RecordInvoice { .. } => "record_invoice",
         }
     }
@@ -315,6 +323,13 @@ async fn run_action(ctx: &AppContext, action: Action, actor: &AuditActor) -> Res
             let input = InvoiceInput { status, number, series, access_key, danfe_url, xml_url };
             invoices::record(ctx, order_id, input, actor).await?;
         }
+        Action::UpsertProduct {
+            sku,
+            title,
+            price_cents,
+            ncm,
+            gtin,
+        } => upsert_product(ctx, sku, title, price_cents, ncm, gtin, actor).await?,
         Action::SetVariantStock {
             sku,
             stock_quantity,
@@ -334,6 +349,81 @@ async fn run_action(ctx: &AppContext, action: Action, actor: &AuditActor) -> Res
                 catalog::update_variant(ctx, variant.product_id, variant.id, input, actor).await?;
             }
         }
+    }
+    Ok(())
+}
+
+/// A known SKU gets the price and GTIN of the variant and the NCM of its product; the store's title,
+/// description and status are left alone. An unknown SKU becomes a draft product, so nothing goes on
+/// sale without the owner publishing it.
+async fn upsert_product(
+    ctx: &AppContext,
+    sku: String,
+    title: Option<String>,
+    price_cents: Option<i64>,
+    ncm: Option<String>,
+    gtin: Option<String>,
+    actor: &AuditActor,
+) -> Result<()> {
+    let sku = sku.trim().to_uppercase();
+    if sku.is_empty() {
+        return Err(Error::BadRequest("sku cannot be empty".to_string()));
+    }
+    // A zero sent by mistake would give the product away.
+    if price_cents.is_some_and(|price| price <= 0) {
+        return Err(Error::BadRequest("price_cents must be positive".to_string()));
+    }
+    let filled = |value: Option<String>| value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let (title, ncm, gtin) = (filled(title), filled(ncm), filled(gtin));
+
+    let existing = product_variants::Entity::find()
+        .filter(product_variants::Column::Sku.eq(&sku))
+        .one(&ctx.db)
+        .await?;
+    if let Some(variant) = existing {
+        if let Some(ncm) = ncm {
+            let product = products::Entity::find_by_id(variant.product_id)
+                .one(&ctx.db)
+                .await?
+                .ok_or_else(|| Error::NotFound)?;
+            if product.ncm.as_deref() != Some(ncm.as_str()) {
+                let input = serde_json::from_value(json!({ "ncm": ncm }))?;
+                catalog::update_product(ctx, product.id, input, actor).await?;
+            }
+        }
+        let price = price_cents.filter(|price| *price != variant.price_cents);
+        let gtin = gtin.filter(|gtin| variant.gtin.as_ref() != Some(gtin));
+        if price.is_some() || gtin.is_some() {
+            let input = serde_json::from_value(json!({ "price_cents": price, "gtin": gtin }))?;
+            catalog::update_variant(ctx, variant.product_id, variant.id, input, actor).await?;
+        }
+        return Ok(());
+    }
+
+    let (Some(title), Some(price_cents)) = (title, price_cents) else {
+        return Err(Error::BadRequest(format!(
+            "unknown sku '{sku}': title and price_cents are needed to create it"
+        )));
+    };
+    // Two products may share a name: the SKU then tells their addresses apart.
+    let slug = catalog::slugify(&title);
+    let taken = products::Entity::find()
+        .filter(products::Column::Slug.eq(&slug))
+        .one(&ctx.db)
+        .await?
+        .is_some();
+    let slug = taken.then(|| format!("{slug}-{sku}"));
+    let input = serde_json::from_value(
+        json!({ "title": title, "slug": slug, "ncm": ncm, "status": "draft" }),
+    )?;
+    let product = catalog::create_product(ctx, input, actor).await?;
+    let input = serde_json::from_value(
+        json!({ "sku": sku, "title": "Default", "price_cents": price_cents, "gtin": gtin }),
+    )?;
+    if let Err(err) = catalog::create_variant(ctx, product.id, input, actor).await {
+        // A product without a variant cannot be sold and would block the next try.
+        catalog::delete_product(ctx, product.id, actor).await?;
+        return Err(err);
     }
     Ok(())
 }
@@ -640,6 +730,17 @@ mod tests {
             json!({ "type": "set_order_external_id", "order_id": Uuid::nil(), "external_id": "1" });
         assert!(parse_action(&spec(), other).is_err());
         assert!(parse_action(&spec(), json!({ "type": "refund", "amount_cents": 1 })).is_err());
+    }
+
+    #[test]
+    fn product_sync_is_an_action_of_its_own() {
+        let product = json!({ "type": "upsert_product", "sku": "A", "price_cents": 100 });
+        assert!(parse_action(&spec(), product.clone()).is_err());
+        let declared = IntegrationSpec {
+            actions: vec!["upsert_product".into()],
+            ..Default::default()
+        };
+        assert!(parse_action(&declared, product).is_ok());
     }
 
     #[test]

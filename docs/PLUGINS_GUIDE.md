@@ -309,9 +309,11 @@ Actions (at most 50 per call; each is validated and written to the audit log):
 | `update_return` | `return_id`, `return_code?`, `return_url?`, `status?` | Adds reverse logistics data. The only status a plugin can set is `received`. |
 | `set_order_external_id` | `order_id`, `external_id` | Stores the id of the order in your system. |
 | `set_variant_stock` | `sku`, `stock_quantity` | Sets the physical stock. |
+| `upsert_product` | `sku`, `title?`, `price_cents?`, `ncm?`, `gtin?` | Known SKU: updates price, GTIN and NCM; title, description and status stay as the store has them. Unknown SKU (needs `title` and `price_cents`): creates a **draft** product with one variant. A price of zero is refused. |
 | `record_invoice` | `order_id`, `status`, `number?`, `series?`, `access_key?`, `danfe_url?`, `xml_url?` | Records the invoice of the order (see below). |
 
-There is no action that moves money, approves a return or changes prices. A refused action is
+There is no action that moves money, approves a return or publishes a product. Only `upsert_product`
+changes prices, and the owner approves it like every other action. A refused action is
 logged and shown with the event in the plugin page of the Admin. Each call has the same time and
 memory limits as every plugin (10 seconds, 64 MB).
 
