@@ -132,7 +132,7 @@ dos workflows do GitHub; para rodá-lo no CI, inicie o serviço Postgres e depoi
 
 ### Opcional: grafo do código
 
-Se você usa o [graphify](https://github.com/safishamsi/graphify), `graphify update .` monta um grafo
+Se você usa o [graphify](https://github.com/Graphify-Labs/graphify), `graphify update .` monta um grafo
 local do código, e `graphify query "<pergunta>"` faz buscas nele. A saída em `graphify-out/` é
 ignorada pelo git: cada pessoa gera a sua. Nada no projeto depende dele.
 

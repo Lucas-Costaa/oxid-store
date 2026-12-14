@@ -132,7 +132,7 @@ the GitHub workflows yet; to run it in CI, start the Postgres service, then call
 
 ### Optional: code knowledge graph
 
-If you use [graphify](https://github.com/safishamsi/graphify), `graphify update .` builds a local
+If you use [graphify](https://github.com/Graphify-Labs/graphify), `graphify update .` builds a local
 graph of the code, and `graphify query "<question>"` searches it. The output in `graphify-out/` is
 ignored by git: each person builds their own. Nothing in the project requires it.
 
