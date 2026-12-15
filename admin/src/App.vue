@@ -40,6 +40,10 @@ function pollInbox() {
 }
 watch(() => route.path, pollInbox)
 watch(() => route.path, () => isPublic.value || loadCurrentUser())
+// Opening the panel on `/` doesn't change `route.path`, so the watcher above never fires then.
+router.isReady().then(() => {
+  if (!isPublic.value) loadCurrentUser()
+})
 onMounted(() => {
   inboxTimer = setInterval(pollInbox, 30000)
 })
