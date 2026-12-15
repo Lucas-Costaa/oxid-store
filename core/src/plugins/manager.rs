@@ -784,6 +784,12 @@ pub async fn delete_plugin(ctx: &AppContext, slug: &str, actor: &AuditActor) -> 
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct PublicCardTokenForm {
+    pub provider: String,
+    pub public_key: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct PublicPaymentMethod {
     pub slug: String,
     pub name: String,
@@ -794,6 +800,9 @@ pub struct PublicPaymentMethod {
     pub requires_document: bool,
     /// The checkout must show the card form when the customer picks `credit_card`.
     pub card_form: bool,
+    /// The card fields come from this gateway's script, opened with its public key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub card_token_form: Option<PublicCardTokenForm>,
     /// The plugin splits card charges into installments (`supports_installments` in the manifest).
     pub supports_installments: bool,
 }
@@ -825,6 +834,7 @@ pub async fn list_active_payment_methods(ctx: &AppContext) -> Result<Vec<PublicP
             methods: Vec::new(),
             requires_document: store_wants_document,
             card_form: false,
+            card_token_form: None,
             supports_installments: false,
         });
     }
@@ -844,7 +854,14 @@ pub async fn list_active_payment_methods(ctx: &AppContext) -> Result<Vec<PublicP
             }
             _ => false,
         };
+        let card_token_form = match &manifest {
+            Some(m) if m.card_token_form.is_some() => m
+                .card_token_public_key(&crypto::decrypt_config(&p.config_encrypted)?)
+                .map(|(provider, public_key)| PublicCardTokenForm { provider, public_key }),
+            _ => None,
+        };
         methods.push(PublicPaymentMethod {
+            card_token_form,
             slug: p.slug,
             name: p.name,
             is_native: false,
@@ -866,6 +883,10 @@ pub struct PaymentRequirements {
     pub requires_document: bool,
     /// The card typed in the checkout (see `card_form` in the manifest), with the plugin's current settings.
     pub card_form: bool,
+    /// The plugin takes a token made by the gateway's own card fields.
+    pub card_token_form: bool,
+    /// The plugin wants the delivery address.
+    pub requires_address: bool,
     /// The plugin splits card charges into installments.
     pub supports_installments: bool,
 }
@@ -903,6 +924,8 @@ pub async fn payment_requirements(ctx: &AppContext, slug: &str) -> Result<Paymen
             methods: Vec::new(),
             requires_document: false,
             card_form: false,
+            card_token_form: false,
+            requires_address: false,
             supports_installments: false,
         });
     };
@@ -911,10 +934,14 @@ pub async fn payment_requirements(ctx: &AppContext, slug: &str) -> Result<Paymen
     let card_form = manifest.card_form.is_some()
         && manifest.card_form_enabled(&crypto::decrypt_config(&model.config_encrypted)?);
     let supports_installments = manifest.offers_installments();
+    let card_token_form = manifest.card_token_form.is_some();
+    let requires_address = manifest.requires_address;
     Ok(PaymentRequirements {
         methods: manifest.payment_methods,
         requires_document: manifest.requires_document,
         card_form,
+        card_token_form,
+        requires_address,
         supports_installments,
     })
 }

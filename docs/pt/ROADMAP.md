@@ -333,7 +333,8 @@ uma vez. O plugin pode oferecer os dois modos e o dono escolhe.
   o cartão.
 - [x] Plugin do Asaas 0.4.0: guarda o `creditCardToken` para cobranças recorrentes.
 - [ ] Testar cartões recusados e aprovados no sandbox do Asaas.
-- [ ] Um contrato de hosted-fields (token no lugar do cartão) e o plugin do Mercado Pago, o primeiro a usá-lo.
+- [x] Um contrato de hosted-fields (token no lugar do cartão) e o plugin do Mercado Pago, o primeiro a usá-lo.
+- [ ] Testar o plugin do Mercado Pago com credenciais de teste.
 - [ ] Cartões salvos para compras com um clique.
 
 ## Fase 16 · Várias instâncias {#phase-16-·-several-instances}

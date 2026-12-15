@@ -32,12 +32,35 @@ impl std::fmt::Debug for CardData {
     }
 }
 
+/// The one-time token the gateway's script made from the card typed in the browser.
+#[derive(Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct GatewayCard {
+    pub token: String,
+    /// The gateway's name for the brand (`visa`, `master`, `elo`...).
+    pub brand: String,
+}
+
+impl std::fmt::Debug for GatewayCard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GatewayCard(hidden)")
+    }
+}
+
 /// Where the payer lives, for gateways that ask for it with a card (zip code, street number, phone).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PayerAddress {
     pub zip: Option<String>,
     pub number: Option<String>,
     pub phone: Option<String>,
+    /// The rest of the delivery address, only for plugins with `requires_address`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub street: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub district: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
 }
 
 /// A gateway's stand-in for a card, used to charge a subscription again. Not logged.
@@ -87,6 +110,9 @@ pub struct OrderPaymentContext {
     /// typed, already checked. Never stored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card: Option<CardData>,
+    /// Only for a plugin with `card_token_form` and a `credit_card` payment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway_card: Option<GatewayCard>,
     /// The customer's own address (not the store's), as the gateway wants it with a card payment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote_ip: Option<String>,

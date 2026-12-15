@@ -20,7 +20,7 @@ use crate::{
     plugins::{
         self,
         manager::PluginShippingQuote,
-        traits::{CardData, CardToken, OrderPaymentContext, PayerAddress, ShippingItem},
+        traits::{CardData, GatewayCard, CardToken, OrderPaymentContext, PayerAddress, ShippingItem},
     },
     services::{
         audit::{self, AuditActor, StockChangeEntry},
@@ -74,6 +74,8 @@ pub struct CheckoutInput {
     /// The card typed in the checkout, only for a plugin that shows its own card form. Handed to
     /// the plugin and dropped: it is never stored or logged.
     pub card: Option<CardData>,
+    /// For a plugin whose card fields come from the gateway (`card_token_form`): its one-time token.
+    pub gateway_card: Option<GatewayCard>,
     /// Card payments only: how many installments. Only the number: the server works out the fee and
     /// the values, and refuses a number that is not one of the options (`GET /storefront/installments`).
     /// Ignored for other payment methods.
@@ -92,6 +94,7 @@ pub struct CheckoutInput {
 #[derive(Clone, Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct PayOrderInput {
     pub card: Option<CardData>,
+    pub gateway_card: Option<GatewayCard>,
     /// Subscription orders only: keep the card (a gateway token) and charge each renewal with it.
     #[serde(default)]
     pub save_card: bool,
@@ -235,6 +238,52 @@ fn luhn(number: &str) -> bool {
     sum % 10 == 0
 }
 
+/// The token of a `credit_card` payment made on the gateway's own fields: required where the plugin
+/// uses them, refused anywhere else.
+pub fn check_gateway_card(
+    token_form: bool,
+    method: Option<&str>,
+    card: Option<GatewayCard>,
+) -> Result<Option<GatewayCard>> {
+    let wanted = token_form && method == Some("credit_card");
+    match card {
+        None if wanted => Err(Error::BadRequest("card details are required".to_string())),
+        None => Ok(None),
+        Some(_) if !wanted => Err(Error::BadRequest("this payment method does not take card details".to_string())),
+        Some(card) => {
+            let plain = |v: &str, max: usize| {
+                !v.is_empty() && v.len() <= max && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            };
+            if !plain(&card.token, 128) || !plain(&card.brand, 30) {
+                return Err(Error::BadRequest("card details are not valid".to_string()));
+            }
+            Ok(Some(card))
+        }
+    }
+}
+
+/// The delivery address for gateways that declared `requires_address`, on top of what the card asked.
+fn full_payer_address(shipping_address: &Value, known: Option<PayerAddress>) -> PayerAddress {
+    let text = |key: &str| {
+        shipping_address
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(String::from)
+    };
+    let known = known.unwrap_or_default();
+    PayerAddress {
+        zip: known.zip.or_else(|| extract_dest_zip(shipping_address)),
+        number: known.number.or_else(|| text("number")),
+        phone: known.phone.or_else(|| text("phone")),
+        street: text("street"),
+        district: text("district").or_else(|| text("neighborhood")),
+        city: text("city"),
+        state: text("state"),
+    }
+}
+
 /// Zip code, street number and phone for the card payment: what the card holder typed, else the
 /// delivery address.
 fn payer_address(shipping_address: &Value, card: &CardData) -> PayerAddress {
@@ -250,6 +299,7 @@ fn payer_address(shipping_address: &Value, card: &CardData) -> PayerAddress {
         zip: card.billing_zip.clone().or_else(|| extract_dest_zip(shipping_address)),
         number: card.billing_number.clone().or_else(|| text("number")),
         phone: card.billing_phone.clone().or_else(|| text("phone")),
+        ..Default::default()
     }
 }
 
@@ -733,7 +783,13 @@ pub async fn checkout_from_cart(
         input.shipping_address.get("recipient_name").and_then(Value::as_str),
     )?;
     let card = check_card(requirements.card_form, payer.method.as_deref(), input.card.clone())?;
+    let gateway_card = check_gateway_card(requirements.card_token_form, payer.method.as_deref(), input.gateway_card.clone())?;
     let payer_address = card.as_ref().map(|c| payer_address(&input.shipping_address, c));
+    let payer_address = if requirements.requires_address {
+        Some(full_payer_address(&input.shipping_address, payer_address))
+    } else {
+        payer_address
+    };
     let installment_policy = installments::load_policy(ctx).await?;
 
     // Calcula o frete no servidor fora da transação SQL para não segurar locks durante I/O de plugin
@@ -1194,7 +1250,7 @@ pub async fn checkout_from_cart(
     txn.commit().await?;
 
     // Chama o PaymentProvider fora da transação de banco para não segurar locks durante I/O externo
-    let had_card = card.is_some();
+    let had_card = card.is_some() || gateway_card.is_some();
     let method = payer.method.clone();
     let created = provider
         .create_payment(
@@ -1212,6 +1268,7 @@ pub async fn checkout_from_cart(
                 payment_method: payer.method,
                 today: today(),
                 card,
+                gateway_card,
                 remote_ip: input.remote_ip,
                 payer_address,
                 save_card: false,
@@ -1317,11 +1374,17 @@ pub async fn resume_payment(
         order = active.update(&ctx.db).await?;
     }
     let card = check_card(requirements.card_form, order.payment_method.as_deref(), input.card)?;
+    let gateway_card = check_gateway_card(requirements.card_token_form, order.payment_method.as_deref(), input.gateway_card)?;
     let payer_address = card.as_ref().map(|c| payer_address(&order.shipping_address, c));
-    let had_card = card.is_some();
+    let payer_address = if requirements.requires_address {
+        Some(full_payer_address(&order.shipping_address, payer_address))
+    } else {
+        payer_address
+    };
+    let had_card = card.is_some() || gateway_card.is_some();
     let method = order.payment_method.clone();
     let save_card = input.save_card
-        && had_card
+        && card.is_some()
         && subscriptions::of_order(ctx, order_id).await?.is_some();
     let saved_ip = remote_ip.clone();
     let currency = store_settings::get_settings(ctx).await?.default_currency;
@@ -1363,6 +1426,7 @@ pub async fn resume_payment(
                 payment_method: order.payment_method,
                 today: today(),
                 card,
+                gateway_card,
                 remote_ip,
                 payer_address,
                 save_card,
@@ -1445,6 +1509,7 @@ pub async fn charge_saved_card(
                 payment_method: Some("credit_card".to_string()),
                 today: today(),
                 card: None,
+                gateway_card: None,
                 remote_ip,
                 payer_address: None,
                 save_card: false,
@@ -2702,5 +2767,16 @@ mod tests {
         let mut bad = card("4111111111111111");
         bad.billing_zip = Some("123".into());
         assert!(check_card(true, Some("credit_card"), Some(bad)).is_err());
+    }
+
+    #[test]
+    fn a_gateway_token_is_taken_only_where_its_fields_are_shown() {
+        let card = |token: &str| Some(GatewayCard { token: token.to_string(), brand: "master".to_string() });
+        assert!(check_gateway_card(true, Some("credit_card"), card("abc123")).unwrap().is_some());
+        assert!(check_gateway_card(true, Some("credit_card"), None).is_err());
+        assert!(check_gateway_card(false, Some("credit_card"), card("abc123")).is_err());
+        assert!(check_gateway_card(true, Some("pix"), card("abc123")).is_err());
+        assert!(check_gateway_card(true, Some("credit_card"), card("a b")).is_err());
+        assert!(check_gateway_card(false, Some("pix"), None).unwrap().is_none());
     }
 }

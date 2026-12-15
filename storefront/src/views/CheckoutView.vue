@@ -25,6 +25,7 @@ import {
 } from '../lib/api'
 import { isValidDocument } from '../lib/document'
 import CardForm from '../components/CardForm.vue'
+import CardTokenForm from '../components/CardTokenForm.vue'
 import CouponBox from '../components/CouponBox.vue'
 import { notify } from '../lib/ui'
 
@@ -38,6 +39,10 @@ const card = ref<CardInput | null>(null)
 const METHOD_LABELS: Record<string, string> = { pix: 'Pix', boleto: 'Boleto', credit_card: 'Cartão de crédito' }
 const currentPayment = computed(() => paymentMethods.value.find((m) => m.slug === selectedPayment.value))
 const showCardForm = computed(() => !!currentPayment.value?.card_form && selectedMethod.value === 'credit_card')
+const tokenForm = ref<InstanceType<typeof CardTokenForm> | null>(null)
+const tokenKey = computed(() =>
+  selectedMethod.value === 'credit_card' ? (currentPayment.value?.card_token_form?.public_key ?? '') : '',
+)
 watch(
   currentPayment,
   (plugin) => {
@@ -315,6 +320,9 @@ async function submitCheckout() {
   submitting.value = true
   error.value = ''
   try {
+    const gatewayCard = tokenKey.value
+      ? await tokenForm.value!.tokenize(selectedInstallments.value, grandTotal.value)
+      : undefined
     const order = await api<OrderDetail>('/api/v1/storefront/checkout', {
       method: 'POST',
       body: JSON.stringify({
@@ -324,6 +332,7 @@ async function submitCheckout() {
         customer_name: currentPayment.value?.requires_document ? payerName.value || address.recipient_name : undefined,
         customer_document: currentPayment.value?.requires_document ? payerDocument.value : undefined,
         card: showCardForm.value ? card.value : undefined,
+        gateway_card: gatewayCard,
         installments: selectedMethod.value === 'credit_card' && selectedInstallments.value > 1 ? selectedInstallments.value : undefined,
         customer_email: address.email || null,
         marketing_opt_in: marketingOptIn.value,
@@ -739,6 +748,7 @@ async function copyPix() {
             </label>
           </div>
 
+          <CardTokenForm v-if="tokenKey" ref="tokenForm" :key="tokenKey" :public-key="tokenKey" :document="payerDocument" />
           <CardForm v-if="showCardForm" v-model="card" :has-delivery="!allDigital" />
 
           <fieldset v-if="selectedMethod === 'credit_card' && installmentOptions.length > 1" class="space-y-2">
