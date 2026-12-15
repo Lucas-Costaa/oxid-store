@@ -27,6 +27,14 @@ Uso do dia a dia de uma loja OxidStore. Para instalar, siga o
 - Preencha imagens, descrição, peso e dimensões (as cotações de frete usam esses dados), e NCM e GTIN
   se suas notas fiscais precisarem.
 
+### Produtos afiliados {#affiliate-products}
+
+Em **Produtos**, escolha **Afiliado (marketplace)** ao criar ou editar um produto. Cole o link
+completo gerado pelo marketplace, incluindo os parâmetros de rastreamento. No editor, adicione a
+descrição em **Geral & SEO** e as fotos em **Fotos / Galeria**. Defina o status como **Ativo** para
+publicar. O marketplace cuida da compra, do pagamento, do frete e da comissão. O produto afiliado
+dispensa SKU, preço, estoque e plugin de pagamento.
+
 ### A partir de uma planilha {#from-a-spreadsheet}
 
 Conecte uma IA em **IA / MCP** e peça para ela importar seu arquivo. Ela mostra uma prévia, você confirma

@@ -79,6 +79,31 @@ As configurações secretas de plugins são devolvidas como `••••••�
 
 > **Regra do Dinheiro para Agentes de IA:** Todos os argumentos `*_cents` (`price_cents`, `compare_at_price_cents`, `cost_cents`, `min_order_cents`, `value` de cupons `fixed_amount`) são sempre inteiros em centavos (`i64`). Exemplo: `$49.90` = `4990`.
 
+### Produtos afiliados {#affiliate-products}
+
+Com um token que tenha o escopo `catalog`, chame `create_product` com os argumentos abaixo.
+Substitua a URL de exemplo pelo link completo gerado pelo marketplace (como a Shopee), incluindo
+os parâmetros de rastreamento da comissão.
+
+```json
+{
+  "title": "Luminária de mesa",
+  "description": "Luminária ajustável com base compacta.",
+  "product_type": "affiliate",
+  "affiliate_url": "https://marketplace.example/produtos/luminaria?ref=sua-loja",
+  "status": "draft"
+}
+```
+
+Use o `id` retornado como `product_id` em `upload_media` para enviar fotos, ou use
+`attach_product_image` com o `media_id` de uma foto da biblioteca. Título e link são suficientes
+para criar o produto afiliado. As fotos ficam na galeria do produto e a compra acontece no
+marketplace. Quando o cadastro estiver pronto, chame `update_product` com o `id` e
+`"status": "active"` para publicar.
+
+Para converter um produto existente, chame `update_product` com o `id`,
+`"product_type": "affiliate"` e `affiliate_url`.
+
 ### Cupons {#coupons}
 
 `create_discount` e `update_discount` recebem estes campos. `list_discounts` devolve todos eles.

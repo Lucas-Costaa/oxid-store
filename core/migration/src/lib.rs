@@ -62,6 +62,7 @@ mod m20250219_000380_marketing_opt_in;
 mod m20250220_000390_plugin_outbound;
 mod m20250222_000410_order_invoices;
 mod m20250223_000420_collection_tree;
+mod m20250224_000430_affiliate_products;
 
 pub struct Migrator;
 
@@ -131,6 +132,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20250220_000390_plugin_outbound::Migration),
             Box::new(m20250222_000410_order_invoices::Migration),
             Box::new(m20250223_000420_collection_tree::Migration),
+            Box::new(m20250224_000430_affiliate_products::Migration),
         ]
     }
 }

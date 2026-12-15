@@ -1458,6 +1458,7 @@ mod tests {
             seo_description: None,
             status: "active".into(),
             product_type: "physical".to_string(),
+            affiliate_url: None,
             subscription_only: false,
             price_on_request: false,
             license_mode: "none".to_string(),

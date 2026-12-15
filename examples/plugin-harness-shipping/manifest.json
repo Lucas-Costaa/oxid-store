@@ -15,8 +15,8 @@
       "type": "select",
       "required": false,
       "default": "ok",
-      "options": ["ok", "fail", "fallback"],
-      "description": "ok: two fixed rates. fail: the plugin errors. fallback: the carrier is 'down' and the plugin returns one fixed fallback rate."
+      "options": ["ok", "fail", "fallback", "weight"],
+      "description": "ok: two fixed rates. fail: the plugin errors. fallback: a fixed fallback rate. weight: one cent per gram."
     }
   ]
 }

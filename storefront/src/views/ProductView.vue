@@ -50,6 +50,8 @@ let observer: IntersectionObserver | null = null
 const selectedVariant = computed(
   () => product.value?.variants.find((v) => v.id === selectedVariantId.value) ?? null,
 )
+const affiliate = computed(() => product.value?.product_type === 'affiliate')
+const affiliateUrl = computed(() => affiliate.value ? product.value?.affiliate_url : null)
 
 const galleryImages = computed(() => {
   if (!product.value) return []
@@ -133,7 +135,7 @@ watch(
 )
 
 async function handleAddToCart() {
-  if (!selectedVariant.value || !product.value) return
+  if (affiliate.value || !selectedVariant.value || !product.value) return
   adding.value = true
   error.value = ''
   try {
@@ -338,7 +340,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Price and stock: never for a price on request or a subscription-only product -->
-        <div v-if="selectedVariant && !product.subscription_only && !product.price_on_request" class="pt-5 border-t border-stone-200 space-y-2">
+        <div v-if="selectedVariant && !affiliate && !product.subscription_only && !product.price_on_request" class="pt-5 border-t border-stone-200 space-y-2">
           <div class="flex flex-wrap items-baseline justify-between gap-3">
             <div class="flex items-baseline gap-2.5">
               <span class="text-3xl font-mono font-bold text-stone-900 tabular-nums">{{ formatCents(selectedVariant.price_cents) }}</span>
@@ -390,7 +392,16 @@ onBeforeUnmount(() => {
 
         <!-- Quantity and CTA (price on request: no price, no cart button) -->
         <div ref="ctaRef">
-          <div v-if="product.price_on_request" class="space-y-3 pt-1">
+          <div v-if="affiliate" class="pt-1">
+            <a
+              v-if="affiliateUrl"
+              :href="affiliateUrl"
+              target="_blank"
+              rel="sponsored noopener"
+              class="btn btn--primary btn--block"
+            >Comprar</a>
+          </div>
+          <div v-else-if="product.price_on_request" class="space-y-3 pt-1">
             <p class="font-display text-2xl text-stone-900">Preço sob consulta</p>
             <a
               v-if="priceLink"
@@ -434,11 +445,11 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <SubscribeBox :variant-ids="product.variants.map((v) => v.id)" :only="product.subscription_only" />
+        <SubscribeBox v-if="!affiliate" :variant-ids="product.variants.map((v) => v.id)" :only="product.subscription_only" />
 
         <p v-if="error" class="rounded border border-red-200 bg-red-50 text-red-400 px-3.5 py-2.5 text-sm" role="alert">{{ error }}</p>
 
-        <ul v-if="!product.price_on_request && !product.subscription_only" class="pt-4 border-t border-stone-200 grid grid-cols-2 gap-3 text-xs text-stone-500">
+        <ul v-if="!affiliate && !product.price_on_request && !product.subscription_only" class="pt-4 border-t border-stone-200 grid grid-cols-2 gap-3 text-xs text-stone-500">
           <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-red-700" />Preço final antes de pagar</li>
           <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-stone-400" />Estoque reservado no pedido</li>
         </ul>
@@ -477,7 +488,7 @@ onBeforeUnmount(() => {
     <!-- Mobile buy bar: shows when the main button is out of view -->
     <Transition name="fade">
       <div
-        v-if="buyBarVisible && product && selectedVariant && !product.subscription_only"
+        v-if="buyBarVisible && product && selectedVariant && !affiliate && !product.subscription_only"
         class="lg:hidden fixed inset-x-0 bottom-0 z-20 border-t border-stone-300 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3"
       >
         <div class="min-w-0 flex-1">

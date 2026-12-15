@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import ProductCard from '../components/ProductCard.vue'
 import {
-  cheapestVariant,
+  compareProductPrices,
   collections,
   childCollections,
   collectionPath,
@@ -58,10 +58,10 @@ const clientMode = computed(() => sortBy.value !== 'featured' || inStockOnly.val
 
 const visible = computed(() => {
   if (!clientMode.value) return all.value
-  const list = inStockOnly.value ? all.value.filter((p) => p.price_on_request || !isSoldOut(p)) : [...all.value]
-  const price = (p: ProductDetail) => cheapestVariant(p)?.price_cents ?? 0
-  if (sortBy.value === 'price-asc') list.sort((a, b) => price(a) - price(b))
-  else if (sortBy.value === 'price-desc') list.sort((a, b) => price(b) - price(a))
+  const list = inStockOnly.value ? all.value.filter((p) => p.product_type === 'affiliate' || p.price_on_request || !isSoldOut(p)) : [...all.value]
+  if (sortBy.value === 'price-asc' || sortBy.value === 'price-desc') {
+    list.sort((a, b) => compareProductPrices(a, b, sortBy.value === 'price-desc'))
+  }
   else if (sortBy.value === 'title') list.sort((a, b) => a.title.localeCompare(b.title))
   return list
 })

@@ -88,6 +88,7 @@ watch(
 const allDigital = computed(
   () => !!cart.value && cart.value.items.length > 0 && cart.value.items.every((i) => i.is_digital),
 )
+const shippingItems = computed(() => cart.value?.items.filter((item) => item.requires_shipping ?? !item.is_digital) ?? [])
 const simulating = ref(false)
 const cartReady = ref(false)
 const lookingUpZip = ref(false)
@@ -205,7 +206,7 @@ watch(
       return
     }
     // Cotação do CEP anterior não vale mais: some enquanto a nova não chega.
-    quotingShipping.value = !allDigital.value
+    quotingShipping.value = shippingItems.value.length > 0
     shippingRates.value = []
     selectedShippingCode.value = ''
     // Endereço salvo já vem completo: a consulta de CEP não deve sobrescrevê-lo.
@@ -226,11 +227,11 @@ watch(
     }
 
     shippingNotice.value = ''
-    if (cart.value && cart.value.items.length > 0) {
+    if (shippingItems.value.length > 0) {
       try {
         const quotes = await quoteShipping(
           zip,
-          cart.value.items.filter((i) => !i.is_digital).map((i) => ({
+          shippingItems.value.map((i) => ({
             sku: i.sku,
             quantity: i.quantity,
             weight_grams: i.weight_grams,

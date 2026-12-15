@@ -462,7 +462,7 @@ pub async fn health(ctx: &AppContext) -> Result<Health> {
     // Only what is on sale and has a physical stock to run out of.
     let on_sale: HashMap<Uuid, products::Model> = products::Entity::find()
         .filter(products::Column::Status.eq("active"))
-        .filter(products::Column::ProductType.ne("digital"))
+        .filter(products::Column::ProductType.eq("physical"))
         .all(&ctx.db)
         .await?
         .into_iter()

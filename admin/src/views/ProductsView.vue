@@ -45,7 +45,12 @@ function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
   return sortDir.value === 'asc' ? 'ascending' : 'descending'
 }
 
-const newProduct = reactive({ title: '', status: 'active' as Status })
+const newProduct = reactive({
+  title: '',
+  status: 'active' as Status,
+  product_type: 'physical' as ProductDetail['product_type'],
+  affiliate_url: '',
+})
 
 const count = (status: Status | 'all') =>
   status === 'all' ? products.value.length : products.value.filter((p) => p.status === status).length
@@ -55,7 +60,7 @@ const rows = computed(() => {
   return products.value
     .filter((p) => tab.value === 'all' || p.status === tab.value)
     .filter((p) => !manufacturerFilter.value || p.manufacturer_id === manufacturerFilter.value)
-    .filter((p) => !lowStockOnly.value || p.variants.some((v) => v.available_stock <= LOW_STOCK))
+    .filter((p) => !lowStockOnly.value || (p.product_type !== 'affiliate' && p.variants.some((v) => v.available_stock <= LOW_STOCK)))
     .filter((p) => {
       if (!term) return true
       const haystack = [
@@ -70,14 +75,14 @@ const rows = computed(() => {
       return haystack.some((text) => text.toLowerCase().includes(term))
     })
     .map((p) => {
-      const prices = p.variants.map((v) => v.price_cents)
+      const prices = p.product_type === 'affiliate' ? [] : p.variants.map((v) => v.price_cents)
       return {
         product: p,
         manufacturerName: p.manufacturer?.name || p.brand || '',
         image: p.images[0]?.url || p.variants.find((v) => v.image_url)?.image_url,
         price: prices.length ? Math.min(...prices) : null,
         hasRange: new Set(prices).size > 1,
-        stock: p.variants.reduce((sum, v) => sum + v.available_stock, 0),
+        stock: p.product_type === 'affiliate' ? null : p.variants.reduce((sum, v) => sum + v.available_stock, 0),
       }
     })
     .sort((a, b) => {
@@ -90,6 +95,7 @@ const rows = computed(() => {
           if (a.price === null || b.price === null) return a.price === b.price ? 0 : a.price === null ? 1 : -1
           return (a.price - b.price) * dir
         case 'stock':
+          if (a.stock === null || b.stock === null) return a.stock === b.stock ? 0 : a.stock === null ? 1 : -1
           return (a.stock - b.stock) * dir
         case 'status':
           return statusLabel(a.product.status).localeCompare(statusLabel(b.product.status)) * dir
@@ -153,7 +159,10 @@ async function createProduct() {
   try {
     const created = await apiRequest<ProductDetail>('/api/v1/admin/products', {
       method: 'POST',
-      body: JSON.stringify({ title: newProduct.title, status: newProduct.status }),
+      body: JSON.stringify({
+        ...newProduct,
+        affiliate_url: newProduct.product_type === 'affiliate' ? newProduct.affiliate_url.trim() : undefined,
+      }),
     })
     // SKUs and photos are added on the edit screen.
     router.push(`/products/${created.id}`)
@@ -204,12 +213,22 @@ onMounted(loadProducts)
         :placeholder="t('prod.placeholderTitle')"
         :aria-label="t('prod.fieldTitle')"
       />
+      <select v-model="newProduct.product_type" class="field" :aria-label="t('files.fieldType')">
+        <option value="physical">{{ t('files.typePhysical') }}</option>
+        <option value="digital">{{ t('files.typeDigital') }}</option>
+        <option value="affiliate">{{ t('files.typeAffiliate') }}</option>
+      </select>
       <select v-model="newProduct.status" class="field" :aria-label="t('prod.fieldStatus')">
         <option value="active">{{ statusLabel('active') }}</option>
         <option value="draft">{{ statusLabel('draft') }}</option>
         <option value="archived">{{ statusLabel('archived') }}</option>
       </select>
       <button type="submit" class="btn btn--primary">{{ t('prod.createBtn') }}</button>
+      <div v-if="newProduct.product_type === 'affiliate'" class="field-wrap prod-new-link">
+        <label class="label" for="new-affiliate-url">{{ t('pe.affiliateUrl') }}</label>
+        <input id="new-affiliate-url" v-model.trim="newProduct.affiliate_url" type="url" pattern="https?://.+" required class="field" placeholder="https://" />
+        <span class="muted">{{ t('pe.affiliateUrlHint') }}</span>
+      </div>
     </form>
 
     <section class="card">
@@ -280,7 +299,9 @@ onMounted(loadProducts)
               <td>
                 <router-link :to="`/products/${row.product.id}`" class="prod-name">{{ row.product.title }}</router-link>
                 <div class="muted mono prod-sub">
-                  {{ row.product.variants.length }} SKU · {{ row.product.slug }}<template v-if="row.product.external_id"> · {{ row.product.external_id }}</template>
+                  <template v-if="row.product.product_type === 'affiliate'">{{ t('files.typeAffiliate') }}</template>
+                  <template v-else>{{ row.product.variants.length }} SKU</template>
+                  · {{ row.product.slug }}<template v-if="row.product.external_id"> · {{ row.product.external_id }}</template>
                 </div>
               </td>
               <td :class="{ muted: !row.manufacturerName }">{{ row.manufacturerName || '—' }}</td>
@@ -288,7 +309,7 @@ onMounted(loadProducts)
                 <template v-if="row.price !== null"><span v-if="row.hasRange" class="muted">{{ t('prod.from') }} </span>{{ formatCents(row.price) }}</template>
                 <span v-else class="muted">—</span>
               </td>
-              <td class="num" :class="{ muted: !row.stock }">{{ row.stock }}</td>
+              <td class="num" :class="{ muted: !row.stock }">{{ row.stock ?? '—' }}</td>
               <td>
                 <span class="status" :class="{ 'status--on': row.product.status === 'active' }">{{ statusLabel(row.product.status) }}</span>
               </td>
@@ -307,7 +328,8 @@ onMounted(loadProducts)
 </template>
 
 <style scoped>
-.prod-new { display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; }
+.prod-new { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 200px) minmax(120px, 160px) auto; gap: 12px; }
+.prod-new-link { grid-column: 1 / -1; }
 .prod-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
 .prod-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .prod-filters .field { width: auto; min-width: 180px; max-width: 280px; }
@@ -318,5 +340,5 @@ onMounted(loadProducts)
 .prod-sub { font-size: 12px; margin-top: 2px; }
 .prod-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .table th.num, .table td.num { padding-right: 28px; white-space: nowrap; }
-@media (max-width: 640px) { .prod-new { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .prod-new { grid-template-columns: 1fr; } }
 </style>

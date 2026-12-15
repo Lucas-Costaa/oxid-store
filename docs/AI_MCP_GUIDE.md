@@ -79,6 +79,30 @@ Secret plugin settings are returned as `••••••••`. `toggle_plugi
 
 > **Money Rule for AI Agents:** All `*_cents` arguments (`price_cents`, `compare_at_price_cents`, `cost_cents`, `min_order_cents`, `value` for `fixed_amount` coupons) are always integer cents (`i64`). Example: `$49.90` = `4990`.
 
+### Affiliate products
+
+With a token that has the `catalog` scope, call `create_product` with these arguments. Replace the
+example URL with the complete affiliate link provided by the marketplace, including its tracking
+parameters.
+
+```json
+{
+  "title": "Desk lamp",
+  "description": "An adjustable lamp with a compact base.",
+  "product_type": "affiliate",
+  "affiliate_url": "https://marketplace.example/products/desk-lamp?ref=your-store",
+  "status": "draft"
+}
+```
+
+Use the returned `id` as `product_id` in `upload_media` to add photos, or use
+`attach_product_image` with an existing `media_id`. The listing uses the product gallery and the
+marketplace handles the purchase, so a title and link are enough to create it without a SKU. When
+the listing is ready, call `update_product` with its `id` and `"status": "active"`.
+
+To convert an existing product, call `update_product` with its `id`, `"product_type": "affiliate"`
+and `affiliate_url`.
+
 ### Coupons
 
 `create_discount` and `update_discount` take these fields. `list_discounts` returns all of them.

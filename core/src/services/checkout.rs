@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::services::marketing;
+use crate::services::{catalog::AFFILIATE_PRODUCT_TYPE, marketing};
 use crate::{
     models::{
         cart_items, carts, discounts as discounts_model, order_items, order_messages, orders,
@@ -762,6 +762,42 @@ pub async fn checkout_from_cart(
     authenticated_customer_id: Option<Uuid>,
     actor: &AuditActor,
 ) -> Result<OrderDetail> {
+    // Reject obsolete cart lines before calling payment or shipping plugins.
+    let pre_cart = carts::Entity::find_by_id(input.cart_id)
+        .one(&ctx.db)
+        .await?
+        .ok_or_else(|| Error::NotFound)?;
+    if authenticated_customer_id.is_some_and(|id| pre_cart.customer_id.is_some_and(|owner| owner != id))
+    {
+        return Err(Error::NotFound);
+    }
+
+    let mut pre_items = cart_items::Entity::find()
+        .filter(cart_items::Column::CartId.eq(pre_cart.id))
+        .all(&ctx.db)
+        .await?;
+
+    if pre_items.is_empty() {
+        return Err(Error::BadRequest("cart is empty".to_string()));
+    }
+    pre_items.sort_by_key(|item| item.variant_id);
+
+    // Only physical items are shipped. A cart of digital products needs no address and no shipping.
+    let pre_variant_ids: Vec<Uuid> = pre_items.iter().map(|i| i.variant_id).collect();
+    let pre_variants = product_variants::Entity::find()
+        .filter(product_variants::Column::Id.is_in(pre_variant_ids))
+        .all(&ctx.db)
+        .await?;
+    let pre_products = products::Entity::find()
+        .filter(products::Column::Id.is_in(pre_variants.iter().map(|v| v.product_id).collect::<Vec<_>>()))
+        .all(&ctx.db)
+        .await?;
+    if pre_products.iter().any(|p| p.product_type == AFFILIATE_PRODUCT_TYPE) {
+        return Err(Error::BadRequest(
+            "remove marketplace products from the cart before checking out".to_string(),
+        ));
+    }
+
     // Prices are amounts in the store currency, so the charge always uses it.
     let cart_currency = store_settings::get_settings(ctx).await?.default_currency;
 
@@ -792,34 +828,9 @@ pub async fn checkout_from_cart(
     };
     let installment_policy = installments::load_policy(ctx).await?;
 
-    // Calcula o frete no servidor fora da transação SQL para não segurar locks durante I/O de plugin
-    let pre_cart = carts::Entity::find_by_id(input.cart_id)
-        .one(&ctx.db)
-        .await?
-        .ok_or_else(|| Error::NotFound)?;
-
-    let mut pre_items = cart_items::Entity::find()
-        .filter(cart_items::Column::CartId.eq(pre_cart.id))
-        .all(&ctx.db)
-        .await?;
-
-    if pre_items.is_empty() {
-        return Err(Error::BadRequest("cart is empty".to_string()));
-    }
-    pre_items.sort_by_key(|item| item.variant_id);
-
-    // Only physical items are shipped. A cart of digital products needs no address and no shipping.
-    let pre_variant_ids: Vec<Uuid> = pre_items.iter().map(|i| i.variant_id).collect();
-    let pre_variants = product_variants::Entity::find()
-        .filter(product_variants::Column::Id.is_in(pre_variant_ids))
-        .all(&ctx.db)
-        .await?;
-    let digital_products: std::collections::HashSet<Uuid> = products::Entity::find()
-        .filter(products::Column::Id.is_in(pre_variants.iter().map(|v| v.product_id).collect::<Vec<_>>()))
-        .filter(products::Column::ProductType.eq("digital"))
-        .all(&ctx.db)
-        .await?
+    let digital_products: HashSet<Uuid> = pre_products
         .into_iter()
+        .filter(|p| p.product_type == "digital")
         .map(|p| p.id)
         .collect();
     let digital_variants: std::collections::HashSet<Uuid> = pre_variants
@@ -946,6 +957,7 @@ pub async fn checkout_from_cart(
             .ok_or_else(|| Error::BadRequest("variant no longer exists".to_string()))?;
 
         let product = products::Entity::find_by_id(variant.product_id)
+            .lock_shared()
             .one(&txn)
             .await?
             .ok_or_else(|| Error::BadRequest("product no longer exists".to_string()))?;
@@ -955,6 +967,12 @@ pub async fn checkout_from_cart(
                 "product '{}' is not active",
                 product.title
             )));
+        }
+
+        if product.product_type == AFFILIATE_PRODUCT_TYPE {
+            return Err(Error::BadRequest(
+                "remove marketplace products from the cart before checking out".to_string(),
+            ));
         }
 
         // It may have been in the cart before the owner hid its price.
@@ -2406,8 +2424,8 @@ pub async fn get_dashboard_stats(ctx: &AppContext) -> Result<DashboardStats> {
         }
     }
 
-    let digital_ids: std::collections::HashSet<Uuid> = products::Entity::find()
-        .filter(products::Column::ProductType.eq("digital"))
+    let physical_ids: HashSet<Uuid> = products::Entity::find()
+        .filter(products::Column::ProductType.eq("physical"))
         .all(&ctx.db)
         .await?
         .into_iter()
@@ -2416,7 +2434,7 @@ pub async fn get_dashboard_stats(ctx: &AppContext) -> Result<DashboardStats> {
     let variants = product_variants::Entity::find().all(&ctx.db).await?;
     let low_stock_variants = variants
         .into_iter()
-        .filter(|v| !digital_ids.contains(&v.product_id) && v.available_stock() <= 5)
+        .filter(|v| physical_ids.contains(&v.product_id) && v.available_stock() <= 5)
         .count() as u64;
 
     Ok(DashboardStats {

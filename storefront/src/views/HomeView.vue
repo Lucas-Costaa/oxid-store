@@ -6,7 +6,7 @@ import ProductShelf from '../components/ProductShelf.vue'
 import { recent } from '../lib/saved'
 import { loadThemePages, themePages } from '../lib/theme'
 import {
-  cheapestVariant,
+  compareProductPrices,
   collections,
   listProducts,
   storeSettings,
@@ -22,10 +22,8 @@ const error = ref('')
 
 const sortedProducts = computed(() => {
   const list = [...products.value]
-  if (sortBy.value === 'price-asc') {
-    list.sort((a, b) => (cheapestVariant(a)?.price_cents ?? 0) - (cheapestVariant(b)?.price_cents ?? 0))
-  } else if (sortBy.value === 'price-desc') {
-    list.sort((a, b) => (cheapestVariant(b)?.price_cents ?? 0) - (cheapestVariant(a)?.price_cents ?? 0))
+  if (sortBy.value === 'price-asc' || sortBy.value === 'price-desc') {
+    list.sort((a, b) => compareProductPrices(a, b, sortBy.value === 'price-desc'))
   } else if (sortBy.value === 'title') {
     list.sort((a, b) => a.title.localeCompare(b.title))
   }

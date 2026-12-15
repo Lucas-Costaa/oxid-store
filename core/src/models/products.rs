@@ -20,6 +20,7 @@ pub struct Model {
     pub status: String,
     /// `physical` (default) or `digital`. A digital product ships no goods and has no stock.
     pub product_type: String,
+    pub affiliate_url: Option<String>,
     /// A digital product that is only sold through its plans, never as a single purchase.
     pub subscription_only: bool,
     /// No public price: the customer asks for it (price request link). Cannot be bought online.

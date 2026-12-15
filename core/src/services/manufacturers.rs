@@ -4,7 +4,8 @@ use chrono::Utc;
 use loco_rs::prelude::*;
 use sea_orm::{
     sea_query::{Expr, Func},
-    ColumnTrait, Condition, EntityTrait, ExprTrait, PaginatorTrait, QueryFilter, QueryOrder, Set,
+    ColumnTrait, Condition, ConnectionTrait, EntityTrait, ExprTrait, PaginatorTrait, QueryFilter,
+    QueryOrder, Set,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -92,7 +93,7 @@ fn escape_like(term: &str) -> String {
 }
 
 async fn find_by_name_ci(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     name: &str,
     exclude_id: Option<Uuid>,
 ) -> Result<Option<manufacturers::Model>> {
@@ -106,7 +107,7 @@ async fn find_by_name_ci(
     Ok(query.one(db).await?)
 }
 
-async fn ensure_unique_slug(db: &DatabaseConnection, base_slug: &str) -> Result<String> {
+async fn ensure_unique_slug(db: &impl ConnectionTrait, base_slug: &str) -> Result<String> {
     let base = if base_slug.is_empty() {
         "manufacturer".to_string()
     } else {
@@ -128,7 +129,7 @@ async fn ensure_unique_slug(db: &DatabaseConnection, base_slug: &str) -> Result<
 
 /// Busca fabricante por nome (case-insensitive, trim) ou cria um novo se não existir.
 pub async fn find_or_create_by_name(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     raw_name: &str,
 ) -> Result<manufacturers::Model> {
     let name = raw_name.trim();

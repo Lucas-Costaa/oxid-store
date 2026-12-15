@@ -41,6 +41,12 @@ A product with `"subscription_only": true` is not sold on its own: hide its pric
 button, and offer only its plans (`GET /subscription-plans`, matched by `variant_id`). The cart and
 the checkout refuse it.
 
+A product with `"product_type": "affiliate"` carries an `affiliate_url` and an empty `variants` list.
+Keep the theme's product layout, photos and description. In the purchase area, replace the
+quantity selector and cart button with a **Comprar** link to `affiliate_url` with
+`rel="sponsored noopener"`. Use the product type to select this action.
+Keep the URL's tracking parameters intact. The marketplace handles the purchase.
+
 ### Cart & Coupons
 - `POST /api/v1/storefront/carts`
   - No body needed: the cart always uses the store currency. Accepts optional `Authorization: Bearer <customer_jwt>`.
@@ -118,6 +124,7 @@ signs in with the e-mail code or Google, or sets a new password with "forgot pas
   - Lists active payment methods (native `pix-mock` + active `payment` Wasm plugins). `card_form: true` means the plugin takes the card in the checkout: when the customer picks `credit_card`, show card fields and send them as `card`.
 - `POST /api/v1/storefront/shipping/rates`
   - Body: `{ "dest_zip": "94107", "items": [{ "sku": "...", "quantity": 1, "weight_grams": 300 }] }` (an optional `origin_zip` is only used as fallback if `shipping_origin_zip` is not configured in Admin → Settings).
+  - Quote cart items with `requires_shipping: true`. The server excludes any SKU that now belongs to an affiliate product. A request with no remaining items returns an empty list. If an item became an affiliate after it was added to the cart, the customer can remove it before checking out.
 ### Customer account *(Requires Customer JWT)*
 
 - `PATCH /api/v1/storefront/account/profile` — `{ "name" }` plus optional `document` and `phone` (empty string clears the field)

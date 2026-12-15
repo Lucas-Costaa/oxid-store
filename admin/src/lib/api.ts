@@ -212,7 +212,8 @@ export interface ProductDetail {
   seo_title: string | null
   seo_description: string | null
   status: 'draft' | 'active' | 'archived'
-  product_type: 'physical' | 'digital'
+  product_type: 'physical' | 'digital' | 'affiliate'
+  affiliate_url: string | null
   subscription_only: boolean
   price_on_request: boolean
   license_mode: LicenseMode

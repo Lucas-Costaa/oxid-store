@@ -1,15 +1,15 @@
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf};
 
 use chrono::Utc;
 use loco_rs::prelude::*;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, Set};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::{
-    models::plugins as plugins_model,
+    models::{plugins as plugins_model, product_variants, products},
     plugins::{
         crypto, data_migration,
         local_storage::LocalStorageProvider,
@@ -25,6 +25,7 @@ use crate::{
     },
     services::{
         audit::{self, AuditActor},
+        catalog::AFFILIATE_PRODUCT_TYPE,
         storage, store_settings, versioning,
     },
 };
@@ -1080,7 +1081,27 @@ pub async fn calculate_shipping_rates(
         .all(&ctx.db)
         .await?;
 
-    if active_shipping.is_empty() {
+    if active_shipping.is_empty() || input.items.is_empty() {
+        return Ok(vec![]);
+    }
+
+    // A cart may still refer to a SKU that was converted to an affiliate listing.
+    let skus: HashSet<_> = input.items.iter().map(|item| item.sku.trim().to_uppercase()).collect();
+    let affiliate_skus: HashSet<String> = product_variants::Entity::find()
+        .inner_join(products::Entity)
+        .filter(products::Column::ProductType.eq(AFFILIATE_PRODUCT_TYPE))
+        .filter(product_variants::Column::Sku.is_in(skus))
+        .select_only()
+        .column(product_variants::Column::Sku)
+        .into_tuple()
+        .all(&ctx.db)
+        .await?
+        .into_iter()
+        .collect();
+    let items: Vec<_> = input.items.into_iter()
+        .filter(|item| !affiliate_skus.contains(&item.sku.trim().to_uppercase()))
+        .collect();
+    if items.is_empty() {
         return Ok(vec![]);
     }
 
@@ -1093,7 +1114,7 @@ pub async fn calculate_shipping_rates(
         Error::BadRequest("shipping origin postal code is not configured".to_string())
     })?;
 
-    run_shipping_plugins(ctx, active_shipping, &origin_zip, &input.dest_zip, input.items).await
+    run_shipping_plugins(ctx, active_shipping, &origin_zip, &input.dest_zip, items).await
 }
 
 /// Recalcula cotações de frete no checkout usando exclusivamente o CEP de origem salvo na loja.

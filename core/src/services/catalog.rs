@@ -5,7 +5,7 @@ use loco_rs::prelude::*;
 use sea_orm::{
     sea_query::{Expr, Func},
     ColumnTrait, Condition, ConnectionTrait, DatabaseTransaction, EntityTrait, PaginatorTrait,
-    QueryFilter, QueryOrder, Set, TransactionTrait,
+    QueryFilter, QueryOrder, QuerySelect, Set, TransactionTrait,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
@@ -287,6 +287,7 @@ pub struct ProductDetail {
     pub seo_description: Option<String>,
     pub status: String,
     pub product_type: String,
+    pub affiliate_url: Option<String>,
     pub subscription_only: bool,
     pub price_on_request: bool,
     pub license_mode: String,
@@ -314,6 +315,7 @@ pub struct StorefrontProductDetail {
     pub seo_description: Option<String>,
     pub status: String,
     pub product_type: String,
+    pub affiliate_url: Option<String>,
     pub subscription_only: bool,
     pub price_on_request: bool,
     pub license_mode: String,
@@ -333,6 +335,7 @@ pub struct StorefrontProductDetail {
 
 impl From<ProductDetail> for StorefrontProductDetail {
     fn from(p: ProductDetail) -> Self {
+        let affiliate = p.product_type == AFFILIATE_PRODUCT_TYPE;
         Self {
             id: p.id,
             title: p.title,
@@ -345,6 +348,7 @@ impl From<ProductDetail> for StorefrontProductDetail {
             seo_description: p.seo_description,
             status: p.status,
             product_type: p.product_type,
+            affiliate_url: p.affiliate_url,
             subscription_only: p.subscription_only,
             price_on_request: p.price_on_request,
             license_mode: p.license_mode,
@@ -355,6 +359,7 @@ impl From<ProductDetail> for StorefrontProductDetail {
             variants: p
                 .variants
                 .into_iter()
+                .filter(|_| !affiliate)
                 .map(|v| {
                     let mut dto = StorefrontVariantDto::from(v);
                     // The price of a product sold on request never leaves the server.
@@ -426,8 +431,10 @@ pub struct CreateProductInput {
     pub seo_title: Option<String>,
     pub seo_description: Option<String>,
     pub status: Option<String>,
-    /// `physical` (default) or `digital`.
+    /// `physical` (default), `digital`, or `affiliate`.
     pub product_type: Option<String>,
+    /// Required for an affiliate product. Absolute HTTP(S) marketplace link, including tracking parameters.
+    pub affiliate_url: Option<String>,
     /// Digital products only: sold through subscription plans, not as a single purchase.
     pub subscription_only: Option<bool>,
     /// Hides the price and sends the customer to the store's price request link; the product cannot be bought online.
@@ -454,8 +461,10 @@ pub struct UpdateProductInput {
     pub seo_title: Option<String>,
     pub seo_description: Option<String>,
     pub status: Option<String>,
-    /// `physical` (default) or `digital`.
+    /// `physical`, `digital`, or `affiliate`.
     pub product_type: Option<String>,
+    /// Required when switching to affiliate. An omitted field keeps the existing link while the product is affiliate.
+    pub affiliate_url: Option<String>,
     /// Digital products only: sold through subscription plans, not as a single purchase.
     pub subscription_only: Option<bool>,
     /// Hides the price and sends the customer to the store's price request link; the product cannot be bought online.
@@ -549,7 +558,8 @@ fn slug_with(input: &str, fold: fn(char) -> char) -> String {
     slug.trim_matches('-').to_string()
 }
 
-pub const PRODUCT_TYPES: [&str; 2] = ["physical", "digital"];
+pub const AFFILIATE_PRODUCT_TYPE: &str = "affiliate";
+pub const PRODUCT_TYPES: [&str; 3] = ["physical", "digital", AFFILIATE_PRODUCT_TYPE];
 
 /// What the stores shows as available for a digital product: it has no stock to run out.
 pub const UNLIMITED_STOCK: i32 = 999_999;
@@ -568,9 +578,26 @@ fn validate_product_type(product_type: &str) -> Result<()> {
         Ok(())
     } else {
         Err(Error::BadRequest(format!(
-            "invalid product_type '{product_type}'. Allowed: physical, digital"
+            "invalid product_type '{product_type}'. Allowed: physical, digital, affiliate"
         )))
     }
+}
+
+fn validate_affiliate_url(value: Option<&str>) -> Result<String> {
+    let value = value.map(str::trim).filter(|value| !value.is_empty()).ok_or_else(|| {
+        Error::BadRequest("affiliate_url is required for an affiliate product".to_string())
+    })?;
+    let valid = (value.starts_with("https://") || value.starts_with("http://"))
+        && !value.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        && url::Url::parse(value).is_ok_and(|url| {
+            url.has_host() && url.username().is_empty() && url.password().is_none()
+        });
+    if !valid {
+        return Err(Error::BadRequest(
+            "affiliate_url must be an absolute HTTP(S) link without credentials".to_string(),
+        ));
+    }
+    Ok(value.to_string())
 }
 
 fn validate_status(status: &str) -> Result<()> {
@@ -714,6 +741,7 @@ async fn hydrate_products<C: ConnectionTrait>(
                 seo_description: p.seo_description,
                 status: p.status,
                 product_type: p.product_type,
+                affiliate_url: p.affiliate_url,
                 subscription_only: p.subscription_only,
                 price_on_request: p.price_on_request,
                 license_mode: p.license_mode,
@@ -1020,6 +1048,8 @@ fn product_audit_snapshot(p: &ProductDetail) -> Value {
         "seo_title": p.seo_title,
         "seo_description": p.seo_description,
         "status": p.status,
+        "product_type": p.product_type,
+        "affiliate_url": p.affiliate_url,
         "metadata": p.metadata,
         "collection_ids": p.collection_ids,
         "tags": p.tags.iter().map(|t| &t.name).collect::<Vec<_>>(),
@@ -1067,6 +1097,12 @@ pub async fn create_product(
     validate_status(&status)?;
     let product_type = input.product_type.unwrap_or_else(|| "physical".to_string());
     validate_product_type(&product_type)?;
+    let affiliate = product_type == AFFILIATE_PRODUCT_TYPE;
+    let affiliate_url = if affiliate {
+        Some(validate_affiliate_url(input.affiliate_url.as_deref())?)
+    } else {
+        None
+    };
     let subscription_only = input.subscription_only.unwrap_or(false);
     check_subscription_only(subscription_only, &product_type)?;
     let license_mode = input.license_mode.unwrap_or_else(|| "none".to_string());
@@ -1126,8 +1162,9 @@ pub async fn create_product(
         seo_description: Set(input.seo_description),
         status: Set(status),
         product_type: Set(product_type),
+        affiliate_url: Set(affiliate_url),
         subscription_only: Set(subscription_only),
-        price_on_request: Set(input.price_on_request.unwrap_or(false)),
+        price_on_request: Set(!affiliate && input.price_on_request.unwrap_or(false)),
         license_mode: Set(license_mode),
         metadata: Set(input.metadata.unwrap_or_else(|| serde_json::json!({}))),
         created_at: Set(now),
@@ -1189,13 +1226,18 @@ pub async fn update_product(
     input: UpdateProductInput,
     actor: &AuditActor,
 ) -> Result<ProductDetail> {
-    let before_detail = get_product_by_id(ctx, id).await?;
-    let before_snap = product_audit_snapshot(&before_detail);
-
+    let txn = ctx.db.begin().await?;
     let existing = products::Entity::find_by_id(id)
-        .one(&ctx.db)
+        .lock_exclusive()
+        .one(&txn)
         .await?
         .ok_or_else(|| Error::NotFound)?;
+
+    let before_detail = hydrate_products(&txn, vec![existing.clone()])
+        .await?
+        .pop()
+        .ok_or_else(|| Error::NotFound)?;
+    let before_snap = product_audit_snapshot(&before_detail);
 
     let mut active: products::ActiveModel = existing.into();
 
@@ -1215,7 +1257,7 @@ pub async fn update_product(
         let conflict = products::Entity::find()
             .filter(products::Column::Slug.eq(&slug))
             .filter(products::Column::Id.ne(id))
-            .one(&ctx.db)
+            .one(&txn)
             .await?;
         if conflict.is_some() {
             return Err(Error::BadRequest(format!("slug '{slug}' already exists")));
@@ -1230,7 +1272,7 @@ pub async fn update_product(
     match input.manufacturer_id {
         Some(Some(mid)) => {
             let mfg = manufacturers_model::Entity::find_by_id(mid)
-                .one(&ctx.db)
+                .one(&txn)
                 .await?
                 .ok_or_else(|| Error::BadRequest("manufacturer not found".to_string()))?;
             active.manufacturer_id = Set(Some(mfg.id));
@@ -1239,7 +1281,7 @@ pub async fn update_product(
         Some(None) => {
             if let Some(raw_brand) = input.brand.as_deref().map(str::trim).filter(|s| !s.is_empty())
             {
-                let mfg = manufacturers::find_or_create_by_name(&ctx.db, raw_brand).await?;
+                let mfg = manufacturers::find_or_create_by_name(&txn, raw_brand).await?;
                 active.manufacturer_id = Set(Some(mfg.id));
                 active.brand = Set(Some(mfg.name));
             } else {
@@ -1254,7 +1296,7 @@ pub async fn update_product(
                     active.manufacturer_id = Set(None);
                     active.brand = Set(None);
                 } else {
-                    let mfg = manufacturers::find_or_create_by_name(&ctx.db, trimmed).await?;
+                    let mfg = manufacturers::find_or_create_by_name(&txn, trimmed).await?;
                     active.manufacturer_id = Set(Some(mfg.id));
                     active.brand = Set(Some(mfg.name));
                 }
@@ -1274,7 +1316,7 @@ pub async fn update_product(
             if products::Entity::find()
                 .filter(products::Column::ExternalId.eq(ext_val))
                 .filter(products::Column::Id.ne(id))
-                .one(&ctx.db)
+                .one(&txn)
                 .await?
                 .is_some()
             {
@@ -1307,15 +1349,15 @@ pub async fn update_product(
         if product_type != "digital" {
             let files = crate::models::product_files::Entity::find()
                 .filter(crate::models::product_files::Column::ProductId.eq(id))
-                .count(&ctx.db)
+                .count(&txn)
                 .await?;
             if files > 0 {
                 return Err(Error::BadRequest(
-                    "remove the product's files before making it physical".to_string(),
+                    "remove the product's files before switching away from digital".to_string(),
                 ));
             }
         }
-        // A physical product cannot be sold by subscription or issue license keys: the choices go away with the type.
+        // Subscriptions and license keys are available only for digital products.
         if product_type != "digital" {
             active.subscription_only = Set(false);
             active.license_mode = Set("none".to_string());
@@ -1323,18 +1365,25 @@ pub async fn update_product(
         active.product_type = Set(product_type);
     }
 
-    if let Some(on) = input.price_on_request {
+    let product_type = active.product_type.clone().unwrap();
+    if product_type == AFFILIATE_PRODUCT_TYPE {
+        let current_url = active.affiliate_url.clone().unwrap();
+        let affiliate_url = input.affiliate_url.as_deref().or(current_url.as_deref());
+        active.affiliate_url = Set(Some(validate_affiliate_url(affiliate_url)?));
+        active.price_on_request = Set(false);
+    } else if active.affiliate_url.clone().unwrap().is_some() {
+        active.affiliate_url = Set(None);
+    }
+    if let Some(on) = input.price_on_request.filter(|_| product_type != AFFILIATE_PRODUCT_TYPE) {
         active.price_on_request = Set(on);
     }
     if let Some(on) = input.subscription_only {
-        let product_type = active.product_type.clone().unwrap();
         // Saving a physical product with the box off is not an error.
         check_subscription_only(on, &product_type)?;
         active.subscription_only = Set(on);
     }
 
     if let Some(mode) = input.license_mode {
-        let product_type = active.product_type.clone().unwrap();
         crate::services::license_keys::check_license_mode(&mode, &product_type)?;
         active.license_mode = Set(mode);
     }
@@ -1343,7 +1392,6 @@ pub async fn update_product(
         active.metadata = Set(metadata);
     }
 
-    let txn = ctx.db.begin().await?;
     active.updated_at = Set(Utc::now().fixed_offset());
     let updated = active.update(&txn).await?;
 
@@ -1490,12 +1538,6 @@ pub async fn create_variant(
     input: CreateVariantInput,
     actor: &AuditActor,
 ) -> Result<VariantDto> {
-    // Garante que o produto pai existe
-    products::Entity::find_by_id(product_id)
-        .one(&ctx.db)
-        .await?
-        .ok_or_else(|| Error::NotFound)?;
-
     let sku = input.sku.trim().to_uppercase();
     let title = input.title.trim().to_string();
     if sku.is_empty() || title.is_empty() {
@@ -1544,6 +1586,16 @@ pub async fn create_variant(
     }
 
     let txn = ctx.db.begin().await?;
+    let product = products::Entity::find_by_id(product_id)
+        .lock_shared()
+        .one(&txn)
+        .await?
+        .ok_or_else(|| Error::NotFound)?;
+    if product.product_type == AFFILIATE_PRODUCT_TYPE {
+        return Err(Error::BadRequest(
+            "affiliate products are sold by a marketplace and do not need variants".to_string(),
+        ));
+    }
     let now = Utc::now().fixed_offset();
     let variant = product_variants::ActiveModel {
         id: Set(Uuid::new_v4()),
@@ -1637,6 +1689,7 @@ pub async fn update_variant(
     let txn = ctx.db.begin().await?;
     let existing = product_variants::Entity::find_by_id(variant_id)
         .filter(product_variants::Column::ProductId.eq(product_id))
+        .lock_exclusive()
         .one(&txn)
         .await?
         .ok_or_else(|| Error::NotFound)?;
@@ -1719,6 +1772,16 @@ pub async fn update_variant(
     }
 
     if let Some(stock_quantity) = input.stock_quantity {
+        if stock_quantity != stock_before {
+            let product = products::Entity::find_by_id(product_id)
+                .lock_shared()
+                .one(&txn)
+                .await?
+                .ok_or_else(|| Error::NotFound)?;
+            if product.product_type == AFFILIATE_PRODUCT_TYPE {
+                return Err(Error::BadRequest("affiliate products have no local stock".to_string()));
+            }
+        }
         if stock_quantity < reserved {
             return Err(Error::BadRequest(format!(
                 "stock_quantity cannot be lower than reserved_quantity ({reserved})"
@@ -2143,6 +2206,7 @@ mod tests {
             seo_description: None,
             status: "active".to_string(),
             product_type: "physical".to_string(),
+            affiliate_url: None,
             subscription_only: false,
             price_on_request: false,
             license_mode: "none".to_string(),
@@ -2251,6 +2315,7 @@ mod tests {
                 weight_grams: 100,
                 image_url: None,
                 is_digital: false,
+                requires_shipping: true,
             }],
             items_count: 1,
             subtotal_cents: 9990,

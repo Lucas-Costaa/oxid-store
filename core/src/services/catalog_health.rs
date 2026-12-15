@@ -75,6 +75,12 @@ pub async fn report(ctx: &AppContext) -> Result<Value> {
         if p.description.as_deref().is_none_or(|d| d.trim().is_empty()) {
             flag("missing_description", about.clone());
         }
+        if p.status == "draft" {
+            flag("waiting_in_draft", about.clone());
+        }
+        if p.product_type == super::catalog::AFFILIATE_PRODUCT_TYPE {
+            continue;
+        }
         if p.ncm.is_none() {
             flag("missing_ncm", about.clone());
         }
@@ -85,9 +91,6 @@ pub async fn report(ctx: &AppContext) -> Result<Value> {
             && own.iter().all(|v| v.available_stock() == 0)
         {
             flag("active_without_stock", about.clone());
-        }
-        if p.status == "draft" {
-            flag("waiting_in_draft", about.clone());
         }
         for v in own {
             let line = json!({ "product_id": p.id, "variant_id": v.id, "sku": v.sku, "title": p.title, "price_cents": v.price_cents });

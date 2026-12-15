@@ -47,6 +47,8 @@ export interface ProductImage {
 }
 
 export interface ProductDetail {
+  product_type?: 'physical' | 'digital' | 'affiliate'
+  affiliate_url?: string | null
   subscription_only?: boolean
   price_on_request?: boolean
   /** Average of the approved reviews (two decimals); null without any, or while reviews are off. */
@@ -91,6 +93,7 @@ export interface CartItemView {
   weight_grams?: number
   image_url?: string | null
   is_digital?: boolean
+  requires_shipping?: boolean
 }
 
 export interface CartView {
@@ -777,6 +780,13 @@ export function cheapestVariant(product: ProductDetail): VariantDto | null {
   const inStock = product.variants.filter((v) => v.available_stock > 0)
   const pool = inStock.length ? inStock : product.variants
   return [...pool].sort((a, b) => a.price_cents - b.price_cents)[0] ?? null
+}
+
+export function compareProductPrices(a: ProductDetail, b: ProductDetail, descending: boolean): number {
+  if (a.product_type === 'affiliate') return b.product_type === 'affiliate' ? 0 : 1
+  if (b.product_type === 'affiliate') return -1
+  const difference = (cheapestVariant(a)?.price_cents ?? 0) - (cheapestVariant(b)?.price_cents ?? 0)
+  return descending ? -difference : difference
 }
 
 const WHATSAPP_LINK = /^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i

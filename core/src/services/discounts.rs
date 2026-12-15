@@ -176,7 +176,10 @@ pub async fn load_lines<C: ConnectionTrait>(db: &C, items: &[(Uuid, i64)]) -> Re
         .all(db)
         .await?
         .into_iter()
-        .map(|p| (p.id, !p.price_on_request && !p.subscription_only))
+        .map(|p| {
+            (p.id, !p.price_on_request && !p.subscription_only
+                && p.product_type != super::catalog::AFFILIATE_PRODUCT_TYPE)
+        })
         .collect();
     let mut tags: HashMap<Uuid, HashSet<String>> = HashMap::new();
     for row in product_tags::Entity::find()

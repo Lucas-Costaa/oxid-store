@@ -41,6 +41,12 @@ Um produto com `"subscription_only": true` não é vendido avulso: esconda o pre
 botão de compra, e ofereça apenas os planos dele (`GET /subscription-plans`, relacionados por `variant_id`). O carrinho e
 o checkout o recusam.
 
+Um produto com `"product_type": "affiliate"` traz `affiliate_url` e uma lista `variants` vazia.
+Mantenha o layout, as fotos e a descrição do tema. Na área de compra, substitua o seletor de
+quantidade e o botão de carrinho por **Comprar**, apontando para `affiliate_url` com
+`rel="sponsored noopener"`. Use o tipo do produto para escolher essa ação.
+Preserve os parâmetros de rastreamento do link. A compra é feita no marketplace.
+
 ### Carrinho e cupons {#cart-coupons}
 - `POST /api/v1/storefront/carts`
   - Não precisa de corpo: o carrinho sempre usa a moeda da loja. Aceita o `Authorization: Bearer <customer_jwt>` opcional.
@@ -118,6 +124,7 @@ entra com o código por e-mail ou com o Google, ou define uma nova senha em "Esq
   - Lista os métodos de pagamento ativos (o `pix-mock` nativo + plugins Wasm `payment` ativos). `card_form: true` significa que o plugin recebe o cartão no checkout: quando o cliente escolher `credit_card`, mostre os campos do cartão e envie-os como `card`.
 - `POST /api/v1/storefront/shipping/rates`
   - Corpo: `{ "dest_zip": "94107", "items": [{ "sku": "...", "quantity": 1, "weight_grams": 300 }] }` (um `origin_zip` opcional só é usado como alternativa se `shipping_origin_zip` não estiver configurado em Admin → Config).
+  - Envie para cotação os itens do carrinho com `requires_shipping: true`. O servidor exclui SKUs que agora pertencem a produtos afiliados. Se nenhum item sobrar, retorna uma lista vazia. Se um item virou afiliado depois de entrar no carrinho, o cliente pode removê-lo antes de finalizar a compra.
 ### Conta do cliente *(exige JWT do cliente)* {#customer-account-requires-customer-jwt}
 
 - `PATCH /api/v1/storefront/account/profile` — `{ "name" }` mais `document` e `phone` opcionais (string vazia limpa o campo)

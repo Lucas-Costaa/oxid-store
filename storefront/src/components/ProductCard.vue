@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import {
   addToCart,
   cheapestVariant,
@@ -28,7 +28,8 @@ const adding = ref(false)
 const primary = computed(() => cheapestVariant(props.product))
 const mainImg = computed(() => coverImage(props.product))
 const hoverImg = computed(() => secondaryImage(props.product))
-const soldOut = computed(() => !props.product.price_on_request && isSoldOut(props.product))
+const affiliate = computed(() => props.product.product_type === 'affiliate')
+const soldOut = computed(() => !affiliate.value && !props.product.price_on_request && isSoldOut(props.product))
 const stock = computed(() => totalStock(props.product))
 const salePct = computed(() => discountPercent(primary.value))
 const hasMultipleOptions = computed(() => props.product.variants.length > 1)
@@ -70,10 +71,18 @@ async function handleQuickAction(e: Event) {
 </script>
 
 <template>
-  <router-link
-    :to="`/p/${product.slug}`"
+  <component
+    :is="affiliate ? 'article' : RouterLink"
+    :to="affiliate ? undefined : `/p/${product.slug}`"
     class="group relative bg-white rounded-2xl border border-stone-200/90 overflow-hidden hover:border-stone-400 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-16px_rgba(28,25,23,0.18)] transition-all duration-300 flex flex-col"
+    :class="{ isolate: affiliate }"
   >
+    <RouterLink
+      v-if="affiliate"
+      :to="`/p/${product.slug}`"
+      :aria-label="product.title"
+      class="absolute inset-0 z-10 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px]"
+    />
     <!-- Image container -->
     <div class="relative aspect-[4/3] bg-stone-100 overflow-hidden">
       <img
@@ -119,11 +128,11 @@ async function handleQuickAction(e: Event) {
         </span>
       </div>
 
-      <FavoriteButton :slug="product.slug" :title="product.title" class="absolute top-3 right-3" />
+      <FavoriteButton :slug="product.slug" :title="product.title" class="absolute top-3 right-3" :class="{ 'z-20': affiliate }" />
 
       <!-- Quick action bar -->
       <div
-        v-if="!soldOut && primary && !product.subscription_only && !product.price_on_request"
+        v-if="!affiliate && !soldOut && primary && !product.subscription_only && !product.price_on_request"
         class="absolute inset-x-3 bottom-3 opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hidden sm:block"
       >
         <button
@@ -176,7 +185,16 @@ async function handleQuickAction(e: Event) {
         </div>
       </div>
 
-      <div class="flex items-baseline justify-between gap-2 pt-3 border-t border-stone-100">
+      <div v-if="affiliate" class="pt-3 border-t border-stone-100">
+        <a
+          v-if="product.affiliate_url"
+          :href="product.affiliate_url"
+          target="_blank"
+          rel="sponsored noopener"
+          class="btn btn--primary btn--block relative z-20"
+        >Comprar</a>
+      </div>
+      <div v-else class="flex items-baseline justify-between gap-2 pt-3 border-t border-stone-100">
         <div class="flex items-baseline gap-2">
           <span class="font-mono font-semibold text-stone-900 tabular-nums">
             {{ product.price_on_request ? 'Sob consulta' : product.subscription_only ? 'Por assinatura' : primary ? formatCents(primary.price_cents) : 'Sob consulta' }}
@@ -198,5 +216,5 @@ async function handleQuickAction(e: Event) {
         </span>
       </div>
     </div>
-  </router-link>
+  </component>
 </template>

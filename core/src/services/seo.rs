@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use crate::{
     models::{collections, products},
     services::{
-        catalog::{self, ListProductsFilter, StorefrontProductDetail, StorefrontVariantDto},
+        catalog::{self, ListProductsFilter, StorefrontProductDetail, StorefrontVariantDto, AFFILIATE_PRODUCT_TYPE},
         collections as collection_service, privacy,
         store_settings::{self, StoreSettingsDto},
         themes::ThemePage,
@@ -321,8 +321,9 @@ fn product_page(
     let own_image = product_image(base, &p);
     let (image, image_is_logo) = image_or_logo(own_image.clone(), base, store);
 
-    // No single-purchase price to announce when it is only sold by subscription.
-    let for_sale: &[_] = if p.subscription_only || p.price_on_request { &[] } else { &p.variants };
+    let sells_locally = !p.subscription_only && !p.price_on_request
+        && p.product_type != AFFILIATE_PRODUCT_TYPE;
+    let for_sale: &[_] = if sells_locally { &p.variants } else { &[] };
     let offers: Vec<Value> = for_sale
         .iter()
         .map(|v| {
@@ -353,7 +354,7 @@ fn product_page(
         "image": p.images.iter().map(|i| absolute(base, &i.url)).collect::<Vec<_>>(),
         "offers": offers,
     });
-    if p.subscription_only || p.price_on_request {
+    if !sells_locally {
         data.as_object_mut().map(|d| d.remove("offers"));
     }
     if let Some(d) = &p.description {

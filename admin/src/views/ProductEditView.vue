@@ -67,7 +67,8 @@ const form = reactive({
   origin_code: '',
   external_id: '',
   status: 'draft' as 'draft' | 'active' | 'archived',
-  product_type: 'physical' as 'physical' | 'digital',
+  product_type: 'physical' as ProductDetail['product_type'],
+  affiliate_url: '',
   subscription_only: false,
   price_on_request: false,
   license_mode: 'none' as LicenseMode,
@@ -139,8 +140,10 @@ function selectTab(tab: Tab) {
 
 const tabs = computed<{ key: Tab; label: string; dirty?: boolean }[]>(() => [
   { key: 'general', label: t('pe.tabGeneral'), dirty: tabDirty('general') },
-  { key: 'variants', label: t('pe.tabVariants', { count: product.value?.variants.length ?? 0 }), dirty: variantsDirty.value },
-  { key: 'fiscal', label: t('pe.tabFiscal'), dirty: tabDirty('fiscal') },
+  ...(product.value?.product_type === 'affiliate' ? [] : [
+    { key: 'variants' as const, label: t('pe.tabVariants', { count: product.value?.variants.length ?? 0 }), dirty: variantsDirty.value },
+    { key: 'fiscal' as const, label: t('pe.tabFiscal'), dirty: tabDirty('fiscal') },
+  ]),
   { key: 'media', label: t('pe.tabMedia', { count: product.value?.images.length ?? 0 }) },
   ...(product.value?.product_type === 'digital' ? [{ key: 'files' as Tab, label: t('files.tab') }] : []),
   { key: 'history', label: t('pe.tabHistory') },
@@ -200,6 +203,7 @@ function resetGeneral() {
   form.external_id = p.external_id || ''
   form.status = p.status
   form.product_type = p.product_type
+  form.affiliate_url = p.affiliate_url ?? ''
   form.subscription_only = p.subscription_only
   form.price_on_request = p.price_on_request
   form.license_mode = p.license_mode || 'none'
@@ -352,6 +356,18 @@ async function saveProduct(): Promise<boolean> {
     showError(t('pe.requiredFields'))
     return false
   }
+  if (form.product_type === 'affiliate') {
+    if (!/^https?:\/\/\S+$/.test(form.affiliate_url.trim())) {
+      activeTab.value = 'general'
+      showError(t('pe.affiliateUrlRequired'))
+      return false
+    }
+    if (newVariantDirty.value) {
+      activeTab.value = 'variants'
+      showError(t('pe.affiliatePendingSku'))
+      return false
+    }
+  }
   saving.value = true
   try {
     const updated = await apiRequest<ProductDetail>(`/api/v1/admin/products/${product.value.id}`, {
@@ -365,6 +381,7 @@ async function saveProduct(): Promise<boolean> {
         external_id: form.external_id,
         status: form.status,
         product_type: form.product_type,
+        affiliate_url: form.product_type === 'affiliate' ? form.affiliate_url.trim() : undefined,
         subscription_only: form.product_type === 'digital' && form.subscription_only,
         price_on_request: form.price_on_request,
         license_mode: form.product_type === 'digital' ? form.license_mode : 'none',
@@ -377,6 +394,7 @@ async function saveProduct(): Promise<boolean> {
     })
     product.value = updated
     resetGeneral()
+    if (!tabs.value.some((tab) => tab.key === activeTab.value)) activeTab.value = 'general'
     historyRef.value?.reload()
     showSuccess(t('pe.saved'))
     return true
@@ -729,8 +747,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               <select id="pe-type" v-model="form.product_type" class="field">
                 <option value="physical">{{ t('files.typePhysical') }}</option>
                 <option value="digital">{{ t('files.typeDigital') }}</option>
+                <option value="affiliate">{{ t('files.typeAffiliate') }}</option>
               </select>
-              <span class="muted" style="font-size: 12px">{{ t('files.typeHint') }}</span>
+              <span v-if="form.product_type !== 'affiliate'" class="muted" style="font-size: 12px">{{ t('files.typeHint') }}</span>
               <template v-if="form.product_type === 'digital'">
                 <label class="ob-row" style="gap: 10px; margin-top: 8px">
                   <input v-model="form.subscription_only" type="checkbox" />
@@ -757,12 +776,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             </div>
           </div>
 
+          <div v-if="form.product_type === 'affiliate'" class="field-wrap">
+            <label class="label" for="pe-affiliate-url">{{ t('pe.affiliateUrl') }}</label>
+            <input id="pe-affiliate-url" v-model.trim="form.affiliate_url" type="url" required class="field" placeholder="https://" aria-describedby="pe-affiliate-url-hint" />
+            <span id="pe-affiliate-url-hint" class="muted">{{ t('pe.affiliateUrlHint') }}</span>
+          </div>
+
           <div class="field-wrap">
             <label class="label" for="pe-desc">{{ t('pe.fDesc') }}</label>
             <textarea id="pe-desc" v-model="form.description" rows="4" class="field field--area"></textarea>
           </div>
 
-          <div class="field-wrap">
+          <div v-if="form.product_type !== 'affiliate'" class="field-wrap">
             <label class="ob-row" style="gap: 8px; font-size: 14px">
               <input v-model="form.price_on_request" type="checkbox" />
               {{ t('pe.priceOnRequest') }}

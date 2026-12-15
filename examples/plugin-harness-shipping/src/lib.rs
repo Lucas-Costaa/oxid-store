@@ -19,6 +19,20 @@ pub fn calculate_rates(input: String) -> FnResult<String> {
         "fallback" => json!([
             { "service_code": "HARNESS-FALLBACK", "service_name": "Fallback rate", "price_cents": 2500, "estimated_days": 10 }
         ]),
+        "weight" => {
+            let weight = input["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|item| {
+                    item["quantity"].as_i64().unwrap_or(0)
+                        * item["weight_grams"].as_i64().unwrap_or(0)
+                })
+                .sum::<i64>();
+            json!([
+                { "service_code": "HARNESS-WEIGHT", "service_name": "Weight-based rate", "price_cents": weight, "estimated_days": 5 }
+            ])
+        }
         _ => json!([
             { "service_code": "HARNESS-STD", "service_name": "Standard", "price_cents": 1500, "estimated_days": 5 },
             { "service_code": "HARNESS-EXP", "service_name": "Express", "price_cents": 3000, "estimated_days": 2 }

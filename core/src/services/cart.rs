@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::{
     models::{cart_items, carts, product_images, product_variants, products},
-    services::{discounts, store_settings},
+    services::{catalog::AFFILIATE_PRODUCT_TYPE, discounts, store_settings},
 };
 
 const DEFAULT_CART_TTL_DAYS: i64 = 7;
@@ -53,6 +53,8 @@ pub struct CartItemView {
     pub image_url: Option<String>,
     /// A digital item needs no shipping address.
     pub is_digital: bool,
+    /// Only local physical purchases are eligible for a shipping quote.
+    pub requires_shipping: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
@@ -196,14 +198,15 @@ pub async fn get_cart(ctx: &AppContext, cart_id: Uuid) -> Result<CartView> {
             quantity: item.quantity,
             unit_price_cents: item.unit_price_cents,
             line_total_cents,
-            available_stock: if product.product_type == "digital" {
-                super::catalog::UNLIMITED_STOCK
-            } else {
-                variant.available_stock()
+            available_stock: match product.product_type.as_str() {
+                AFFILIATE_PRODUCT_TYPE => 0,
+                "digital" => super::catalog::UNLIMITED_STOCK,
+                _ => variant.available_stock(),
             },
-            weight_grams: variant.weight_grams,
+            weight_grams: if product.product_type == AFFILIATE_PRODUCT_TYPE { 0 } else { variant.weight_grams },
             image_url,
             is_digital: product.product_type == "digital",
+            requires_shipping: product.product_type == "physical",
         });
     }
 
@@ -319,6 +322,12 @@ pub async fn add_item(
         ));
     }
 
+    if product.product_type == AFFILIATE_PRODUCT_TYPE {
+        return Err(Error::BadRequest(
+            "affiliate products are sold by a marketplace".to_string(),
+        ));
+    }
+
     if product.price_on_request {
         return Err(Error::BadRequest(
             "product price is on request".to_string(),
@@ -404,11 +413,16 @@ pub async fn update_item_quantity(
         .await?
         .ok_or_else(|| Error::NotFound)?;
 
-    let digital = products::Entity::find_by_id(variant.product_id)
+    let product = products::Entity::find_by_id(variant.product_id)
         .one(&ctx.db)
         .await?
-        .is_some_and(|p| p.product_type == "digital");
-    let available = if digital {
+        .ok_or_else(|| Error::NotFound)?;
+    if product.product_type == AFFILIATE_PRODUCT_TYPE {
+        return Err(Error::BadRequest(
+            "affiliate products are sold by a marketplace".to_string(),
+        ));
+    }
+    let available = if product.product_type == "digital" {
         super::catalog::UNLIMITED_STOCK
     } else {
         variant.available_stock()
