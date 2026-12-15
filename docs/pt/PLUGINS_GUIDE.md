@@ -93,6 +93,13 @@ Dois campos opcionais no manifest dizem ao checkout o que perguntar ao cliente:
   concordou. Ele tenta uma vez; após uma recusa, o cliente paga pela página do pedido. Sem token, as
   renovações continuam manuais.
 
+- **Campos de cartão do gateway (`card_token_form`):** `"card_token_form": { "provider": "mercadopago",
+  "public_key_setting": "public_key" }`: o checkout carrega o script desse provedor, o cartão é digitado
+  nos campos dele e um pagamento `credit_card` chega com `order.gateway_card` (`token`, de uso único, e
+  `brand`). O cartão nunca chega à loja. Só são aceitos provedores que a loja conhece (hoje
+  `mercadopago`); o campo da chave pública não pode ser segredo. Não declare `card_form` junto. Com
+  `"requires_address": true`, `order.payer_address` leva também `street`, `district`, `city` e `state`
+  do endereço de entrega. Ainda não há cartão salvo com este formulário. Requer a OxidStore 0.0.19-beta.
 - **Parcelamento no cartão (installments):** o dono da loja define as regras no Admin (faixas de parcelas
   com uma taxa para o cliente); o core confere o número que o cliente escolheu e calcula cada valor.
   Um pagamento `credit_card` chega com `order.installments` (1 = à vista; ausente em cores mais antigos,

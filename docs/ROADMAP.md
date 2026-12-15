@@ -334,7 +334,8 @@ server once. The plugin can offer both ways and the owner chooses.
   the card.
 - [x] Asaas plugin 0.4.0: keeps the `creditCardToken` for recurring charges.
 - [ ] Test refused and approved cards in the Asaas sandbox.
-- [ ] A hosted-fields contract (token instead of card) and the Mercado Pago plugin, the first to use it.
+- [x] A hosted-fields contract (token instead of card) and the Mercado Pago plugin, the first to use it.
+- [ ] Test the Mercado Pago plugin with test credentials.
 - [ ] Saved cards for one-click purchases.
 
 ## Phase 16 · Several instances

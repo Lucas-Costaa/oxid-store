@@ -92,6 +92,14 @@ Two optional fields in the manifest tell the checkout what to ask the customer:
   from. It tries once; after a refusal the customer pays from the order page. Without a token,
   renewals stay manual.
 
+- **Card fields of the gateway (`card_token_form`):** `"card_token_form": { "provider": "mercadopago",
+  "public_key_setting": "public_key" }`: the checkout loads that provider's script, the card is typed in
+  its own frames and a `credit_card` payment arrives with `order.gateway_card` (`token`, one use, and
+  `brand`). The card never reaches the store. Only providers the storefront knows are accepted (today
+  `mercadopago`); the public key setting cannot be a secret. Do not declare `card_form` with it. With
+  `"requires_address": true`, `order.payer_address` also carries `street`, `district`, `city` and
+  `state` from the delivery address. Saved cards are not offered with this form yet. Needs
+  OxidStore 0.0.19-beta.
 - **Card installments (parcelamento):** the owner sets the rules in the Admin (ranges of installments
   with a fee for the customer); the core checks the number the customer chose and works out every
   amount. A `credit_card` payment arrives with `order.installments` (1 = in full; missing in older

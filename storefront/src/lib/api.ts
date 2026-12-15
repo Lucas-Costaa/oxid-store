@@ -138,7 +138,15 @@ export interface PaymentMethod {
   requires_document?: boolean
   /** The checkout shows a card form when the customer picks `credit_card`. */
   card_form?: boolean
+  /** The card fields come from this gateway's script, opened with its public key. */
+  card_token_form?: { provider: 'mercadopago'; public_key: string }
   supports_installments?: boolean
+}
+
+/** One-time token made by the gateway's own card fields. */
+export interface GatewayCard {
+  token: string
+  brand: string
 }
 
 /** Card typed in the checkout. Sent to the server once and never kept. */
@@ -229,6 +237,7 @@ export interface OrderInvoice {
 
 export interface OrderDetail {
   customer_name?: string | null
+  customer_document?: string | null
   id: string
   order_number: string
   customer_id: string | null
@@ -718,6 +727,7 @@ export function getOrder(id: string) {
 
 export interface PayInput {
   card?: CardInput
+  gateway_card?: GatewayCard
   /** Subscriptions: charge the renewals to this card. */
   save_card?: boolean
   payment_method?: string

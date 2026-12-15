@@ -50,6 +50,19 @@ pub struct CardForm {
     pub when: Option<CardFormWhen>,
 }
 
+/// A card form whose fields belong to the gateway's own script: the browser hands the card to the
+/// gateway and the store only gets a one-time token. The storefront loads nothing but the scripts
+/// of the providers it knows (`CARD_TOKEN_PROVIDERS`), never one named by a plugin.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CardTokenForm {
+    pub provider: String,
+    /// `key` of the `config_schema` field holding the gateway's public key. Not a secret: the
+    /// storefront receives it.
+    pub public_key_setting: String,
+}
+
+pub const CARD_TOKEN_PROVIDERS: [&str; 1] = ["mercadopago"];
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CardFormWhen {
     /// `key` of a field of `config_schema`.
@@ -264,6 +277,13 @@ pub struct PluginManifest {
     /// store and the gateway's own page. Needs `credit_card` in `payment_methods`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card_form: Option<CardForm>,
+    /// Only `payment`: card fields served by the gateway's script; the plugin gets a token, never
+    /// the card. Needs `credit_card` in `payment_methods`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_token_form: Option<CardTokenForm>,
+    /// Only `payment`: the gateway wants the delivery address (for a boleto, for example).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub requires_address: bool,
     /// Only `payment`: the plugin splits a card charge into the `installments` the core sends in the
     /// order. Without it the core never offers installments through this plugin. Needs
     /// `credit_card` in `payment_methods`.
@@ -304,6 +324,12 @@ impl PluginManifest {
 
     /// Whether the checkout must show the card form, given the plugin's saved settings. A setting
     /// that was never saved counts as its default.
+    pub fn card_token_public_key(&self, config: &Value) -> Option<(String, String)> {
+        let form = self.card_token_form.as_ref()?;
+        let key = config.get(&form.public_key_setting)?.as_str()?.trim();
+        (!key.is_empty()).then(|| (form.provider.clone(), key.to_string()))
+    }
+
     pub fn card_form_enabled(&self, config: &Value) -> bool {
         let Some(form) = &self.card_form else {
             return false;
@@ -540,6 +566,26 @@ fn check_read_hosts(manifest: &PluginManifest) -> Result<()> {
     }
 }
 
+fn check_card_token_form(manifest: &PluginManifest) -> Result<()> {
+    let Some(form) = &manifest.card_token_form else {
+        return Ok(());
+    };
+    let bad = |m: &str| Err(Error::BadRequest(m.to_string()));
+    if manifest.plugin_type != "payment" || !manifest.payment_methods.iter().any(|m| m == "credit_card") {
+        return bad("card_token_form is only for payment plugins that offer credit_card");
+    }
+    if manifest.card_form.is_some() {
+        return bad("a plugin declares card_form or card_token_form, not both");
+    }
+    if !CARD_TOKEN_PROVIDERS.contains(&form.provider.as_str()) {
+        return bad("unknown card_token_form.provider");
+    }
+    match manifest.config_schema.iter().find(|f| f.key == form.public_key_setting) {
+        Some(field) if !field.is_secret() => Ok(()),
+        _ => bad("card_token_form.public_key_setting must be a non-secret field of config_schema"),
+    }
+}
+
 /// `supports_installments` only makes sense for a payment plugin that takes cards.
 fn check_supports_installments(manifest: &PluginManifest) -> Result<()> {
     if manifest.supports_installments
@@ -648,6 +694,7 @@ pub fn parse_plugin_zip(bytes: Vec<u8>) -> Result<ExtractedPluginPackage> {
         ));
     }
     check_supports_installments(&manifest)?;
+    check_card_token_form(&manifest)?;
     if let Some(form) = &manifest.card_form {
         if manifest.plugin_type != "payment" || !manifest.payment_methods.iter().any(|m| m == "credit_card") {
             return Err(Error::BadRequest(
@@ -1011,5 +1058,28 @@ mod tests {
         }));
         assert_eq!(masked["api_key"], SECRET_MASK);
         assert_eq!(masked["endpoint"], "https://api.openai.com/v1");
+    }
+
+    #[test]
+    fn the_token_form_only_gives_out_a_public_setting_of_a_known_provider() {
+        let base = json!({
+            "slug": "mp", "name": "MP", "version": "0.1.0", "author": "x", "type": "payment",
+            "permissions": [], "payment_methods": ["credit_card"],
+            "card_token_form": { "provider": "mercadopago", "public_key_setting": "public_key" },
+            "config_schema": [{ "key": "public_key", "label": "Public key", "type": "string" }]
+        });
+        let manifest: PluginManifest = serde_json::from_value(base.clone()).unwrap();
+        assert!(check_card_token_form(&manifest).is_ok());
+        assert_eq!(manifest.card_token_public_key(&json!({})), None);
+        assert_eq!(
+            manifest.card_token_public_key(&json!({ "public_key": " APP_USR-1 " })),
+            Some(("mercadopago".to_string(), "APP_USR-1".to_string()))
+        );
+        let mut secret = base.clone();
+        secret["config_schema"][0]["type"] = json!("password");
+        assert!(check_card_token_form(&serde_json::from_value(secret).unwrap()).is_err());
+        let mut other = base;
+        other["card_token_form"]["provider"] = json!("evil");
+        assert!(check_card_token_form(&serde_json::from_value(other).unwrap()).is_err());
     }
 }

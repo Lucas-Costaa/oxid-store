@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api, formatCents, orderAction, simulatePixPayment, type CardInput, type OrderDetail, type PaymentMethod } from '../../lib/api'
+import { api, formatCents, orderAction, simulatePixPayment, type CardInput, type GatewayCard, type OrderDetail, type PaymentMethod } from '../../lib/api'
 import { askConfirm, notify } from '../../lib/ui'
 import CardForm from '../CardForm.vue'
+import CardTokenForm from '../CardTokenForm.vue'
 import { isValidDocument } from '../../lib/document'
 
 const props = defineProps<{ order: OrderDetail }>()
@@ -71,6 +72,12 @@ const chosenMethod = computed(() => (needsPayer.value ? method.value : text('met
 const askForCard = computed(
   () => !!gateway.value?.card_form && !props.order.payment_external_id && chosenMethod.value === 'credit_card',
 )
+const tokenForm = ref<InstanceType<typeof CardTokenForm> | null>(null)
+const tokenKey = computed(() =>
+  !props.order.payment_external_id && chosenMethod.value === 'credit_card'
+    ? (gateway.value?.card_token_form?.public_key ?? '')
+    : '',
+)
 // An order without delivery (digital) has no address to give the gateway.
 const hasAddress = computed(() => {
   const a = props.order.shipping_address ?? {}
@@ -82,9 +89,19 @@ async function pay() {
     notify('CPF ou CNPJ inválido. Confira os números.', 'error')
     return
   }
+  let gatewayCard: GatewayCard | undefined
+  try {
+    gatewayCard = tokenKey.value
+      ? await tokenForm.value!.tokenize(props.order.installments ?? 1, props.order.total_cents)
+      : undefined
+  } catch (err) {
+    notify(err instanceof Error ? err.message : 'Confira os dados do cartão.', 'error')
+    return
+  }
   await run(
     () =>
       orderAction(props.order.id, 'pay', {
+        gateway_card: gatewayCard,
         ...(needsPayer.value
           ? { payment_method: method.value || undefined, customer_name: payerName.value, customer_document: payerDocument.value }
           : {}),
@@ -191,7 +208,7 @@ async function cancel() {
           </a>
         </div>
 
-        <form v-else-if="askForCard || (needsPayer && !order.payment_external_id)" class="space-y-4 max-w-md" @submit.prevent="pay">
+        <form v-else-if="askForCard || tokenKey || (needsPayer && !order.payment_external_id)" class="space-y-4 max-w-md" @submit.prevent="pay">
           <p v-if="notice" class="text-sm text-red-400 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
             O pagamento não passou: {{ notice }} Confira os dados ou use outro cartão.
           </p>
@@ -207,6 +224,7 @@ async function cancel() {
               <input v-model="payerDocument" required inputmode="numeric" autocomplete="off" aria-label="CPF ou CNPJ" placeholder="CPF ou CNPJ" class="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-mono" />
             </div>
           </template>
+          <CardTokenForm v-if="tokenKey" ref="tokenForm" :key="tokenKey" :public-key="tokenKey" :document="payerDocument || order.customer_document || ''" />
           <template v-if="askForCard">
             <CardForm v-model="card" :has-delivery="hasAddress" />
             <label v-if="isSubscription" class="flex items-start gap-2 text-sm text-stone-700 cursor-pointer">
