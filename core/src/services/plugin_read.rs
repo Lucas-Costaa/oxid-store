@@ -49,6 +49,7 @@ JOIN products p ON p.id = v.product_id
 WHERE u.is_active
   AND u.role = 'customer'
   AND u.email NOT LIKE '%@deleted.invalid'
+  AND p.product_type <> 'affiliate'
 GROUP BY c.id, u.id
 HAVING GREATEST(c.updated_at, MAX(ci.updated_at)) < $1
 ORDER BY GREATEST(c.updated_at, MAX(ci.updated_at)) DESC
@@ -124,6 +125,7 @@ JOIN cart_items ci ON ci.cart_id = c.id
 JOIN product_variants v ON v.id = ci.variant_id
 JOIN products p ON p.id = v.product_id
 WHERE c.customer_id = $1
+  AND p.product_type <> 'affiliate'
 GROUP BY c.id
 ORDER BY GREATEST(c.updated_at, MAX(ci.updated_at)) DESC
 LIMIT 1

@@ -190,7 +190,7 @@ async function handleQuickAction(e: Event) {
           v-if="product.affiliate_url"
           :href="product.affiliate_url"
           target="_blank"
-          rel="sponsored noopener"
+          rel="sponsored nofollow noopener"
           class="btn btn--primary btn--block relative z-20"
         >Comprar</a>
       </div>

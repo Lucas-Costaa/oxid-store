@@ -354,7 +354,9 @@ fn product_page(
         "image": p.images.iter().map(|i| absolute(base, &i.url)).collect::<Vec<_>>(),
         "offers": offers,
     });
-    if !sells_locally {
+    if let Some(affiliate_url) = p.affiliate_url.as_deref().filter(|_| p.product_type == AFFILIATE_PRODUCT_TYPE) {
+        data["offers"] = json!([{ "@type": "Offer", "url": affiliate_url }]);
+    } else if !sells_locally {
         data.as_object_mut().map(|d| d.remove("offers"));
     }
     if let Some(d) = &p.description {

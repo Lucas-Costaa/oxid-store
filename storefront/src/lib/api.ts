@@ -94,6 +94,7 @@ export interface CartItemView {
   image_url?: string | null
   is_digital?: boolean
   requires_shipping?: boolean
+  is_affiliate?: boolean
 }
 
 export interface CartView {

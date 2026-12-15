@@ -16,6 +16,7 @@ const error = ref('')
 const loading = ref(true)
 
 const total = computed(() => cartTotalCents(cart.value))
+const hasAffiliateItems = computed(() => cart.value?.items.some((item) => item.is_affiliate) ?? false)
 
 onMounted(async () => {
   try {
@@ -122,14 +123,17 @@ async function remove(itemId: string) {
               <div class="text-xs text-stone-500 mt-0.5">
                 {{ item.variant_title }} · <span class="font-mono">{{ item.sku }}</span>
               </div>
-              <div class="text-xs font-mono text-stone-400 mt-1 tabular-nums">
+              <p v-if="item.is_affiliate" class="mt-1 text-sm text-stone-600">
+                Este produto é vendido no marketplace. Remova-o para continuar.
+              </p>
+              <div v-else class="text-xs font-mono text-stone-400 mt-1 tabular-nums">
                 {{ formatCents(item.unit_price_cents) }} / un.
               </div>
             </div>
           </div>
 
           <div class="flex items-center gap-4">
-            <div class="inline-flex items-center border border-stone-300 bg-stone-100 rounded overflow-hidden" role="group" :aria-label="`Quantidade de ${item.product_title}`">
+            <div v-if="!item.is_affiliate" class="inline-flex items-center border border-stone-300 bg-stone-100 rounded overflow-hidden" role="group" :aria-label="`Quantidade de ${item.product_title}`">
               <button
                 type="button"
                 class="w-10 h-10 flex items-center justify-center text-sm hover:bg-stone-200 cursor-pointer transition-colors"
@@ -150,7 +154,7 @@ async function remove(itemId: string) {
               </button>
             </div>
 
-            <span class="font-mono font-semibold text-stone-900 w-24 text-right tabular-nums">
+            <span v-if="!item.is_affiliate" class="font-mono font-semibold text-stone-900 w-24 text-right tabular-nums">
               {{ formatCents(item.line_total_cents) }}
             </span>
 
@@ -192,6 +196,7 @@ async function remove(itemId: string) {
         </div>
 
         <router-link
+          v-if="!hasAffiliateItems"
           to="/checkout"
           class="block text-center rounded-xl bg-red-700 hover:brightness-110 text-on-primary font-semibold py-3 text-sm transition-colors"
         >

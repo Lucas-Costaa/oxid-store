@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
               v-if="affiliateUrl"
               :href="affiliateUrl"
               target="_blank"
-              rel="sponsored noopener"
+              rel="sponsored nofollow noopener"
               class="btn btn--primary btn--block"
             >Comprar</a>
           </div>

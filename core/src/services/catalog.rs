@@ -15,7 +15,8 @@ use crate::{
     models::{
         cart_items, collection_products, collections, product_tags,
         manufacturers::{self as manufacturers_model, StorefrontManufacturer},
-        media_assets, order_items, product_images, product_variants, products,
+        media_assets, order_items, product_images, product_variants, products, subscription_plans,
+        subscriptions,
     },
     services::{
         audit::{self, AuditActor, StockChangeEntry},
@@ -559,6 +560,7 @@ fn slug_with(input: &str, fold: fn(char) -> char) -> String {
 }
 
 pub const AFFILIATE_PRODUCT_TYPE: &str = "affiliate";
+const MAX_AFFILIATE_URL_BYTES: usize = 2048;
 pub const PRODUCT_TYPES: [&str; 3] = ["physical", "digital", AFFILIATE_PRODUCT_TYPE];
 
 /// What the stores shows as available for a digital product: it has no stock to run out.
@@ -587,7 +589,15 @@ fn validate_affiliate_url(value: Option<&str>) -> Result<String> {
     let value = value.map(str::trim).filter(|value| !value.is_empty()).ok_or_else(|| {
         Error::BadRequest("affiliate_url is required for an affiliate product".to_string())
     })?;
-    let valid = (value.starts_with("https://") || value.starts_with("http://"))
+    if value.len() > MAX_AFFILIATE_URL_BYTES {
+        return Err(Error::BadRequest(format!(
+            "affiliate_url must be at most {MAX_AFFILIATE_URL_BYTES} bytes"
+        )));
+    }
+    let valid = value.split_once("://").is_some_and(|(scheme, rest)| {
+        (scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http"))
+            && rest.split(['/', '?', '#']).next().is_some_and(|host| !host.is_empty() && !host.contains('@'))
+    })
         && !value.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\')
         && url::Url::parse(value).is_ok_and(|url| {
             url.has_host() && url.username().is_empty() && url.password().is_none()
@@ -1238,6 +1248,31 @@ pub async fn update_product(
         .pop()
         .ok_or_else(|| Error::NotFound)?;
     let before_snap = product_audit_snapshot(&before_detail);
+
+    if input.product_type.as_deref() == Some(AFFILIATE_PRODUCT_TYPE)
+        && existing.product_type != AFFILIATE_PRODUCT_TYPE
+    {
+        if before_detail.variants.iter().any(|variant| variant.reserved_quantity > 0) {
+            return Err(Error::BadRequest(
+                "clear stock reservations before converting this product to affiliate".to_string(),
+            ));
+        }
+        let plans = subscription_plans::Entity::find()
+            .filter(subscription_plans::Column::VariantId.is_in(before_detail.variants.iter().map(|v| v.id)))
+            .all(&txn)
+            .await?;
+        if subscriptions::Entity::find()
+            .filter(subscriptions::Column::PlanId.is_in(plans.into_iter().map(|plan| plan.id)))
+            .filter(subscriptions::Column::Status.ne("canceled"))
+            .one(&txn)
+            .await?
+            .is_some()
+        {
+            return Err(Error::BadRequest(
+                "end all open subscriptions before converting this product to affiliate".to_string(),
+            ));
+        }
+    }
 
     let mut active: products::ActiveModel = existing.into();
 
@@ -2077,6 +2112,36 @@ mod tests {
     }
 
     #[test]
+    fn affiliate_url_keeps_the_original_tracking_parameters() {
+        let link = "https://marketplace.example/item?ref=Store%2F42&campaign=first#details";
+        assert_eq!(validate_affiliate_url(Some(&format!(" {link} "))).unwrap(), link);
+        assert!(validate_affiliate_url(Some("http://marketplace.example/item")).is_ok());
+        assert!(validate_affiliate_url(Some("HTTPS://marketplace.example/item")).is_ok());
+    }
+
+    #[test]
+    fn affiliate_url_rejects_missing_or_unsafe_links() {
+        assert!(validate_affiliate_url(None).is_err());
+        for link in [
+            "", "   ", "/item", "//marketplace.example/item", "ftp://marketplace.example/item",
+            "javascript:alert(1)", "https://", "https:///item", "https://user:pass@marketplace.example/item",
+            "https://@marketplace.example/item",
+            "https://marketplace.example/a b", "https://marketplace.example/a\nb",
+            "https://marketplace.example\\item",
+        ] {
+            assert!(validate_affiliate_url(Some(link)).is_err(), "accepted {link:?}");
+        }
+    }
+
+    #[test]
+    fn affiliate_url_checks_the_byte_limit() {
+        let prefix = "https://marketplace.example/?ref=";
+        let max = format!("{prefix}{}", "a".repeat(MAX_AFFILIATE_URL_BYTES - prefix.len()));
+        assert!(validate_affiliate_url(Some(&max)).is_ok());
+        assert!(validate_affiliate_url(Some(&format!("{max}a"))).is_err());
+    }
+
+    #[test]
     fn gtin_validation_accepts_valid_codes_and_rejects_bad_check_digits() {
         assert_eq!(validate_gtin(None).unwrap(), None);
         assert_eq!(validate_gtin(Some("   ")).unwrap(), None);
@@ -2316,6 +2381,7 @@ mod tests {
                 image_url: None,
                 is_digital: false,
                 requires_shipping: true,
+                is_affiliate: false,
             }],
             items_count: 1,
             subtotal_cents: 9990,

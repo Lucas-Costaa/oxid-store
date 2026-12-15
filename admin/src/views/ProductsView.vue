@@ -226,7 +226,7 @@ onMounted(loadProducts)
       <button type="submit" class="btn btn--primary">{{ t('prod.createBtn') }}</button>
       <div v-if="newProduct.product_type === 'affiliate'" class="field-wrap prod-new-link">
         <label class="label" for="new-affiliate-url">{{ t('pe.affiliateUrl') }}</label>
-        <input id="new-affiliate-url" v-model.trim="newProduct.affiliate_url" type="url" pattern="https?://.+" required class="field" placeholder="https://" />
+        <input id="new-affiliate-url" v-model.trim="newProduct.affiliate_url" type="url" maxlength="2048" pattern="https?://.+" required class="field" placeholder="https://" />
         <span class="muted">{{ t('pe.affiliateUrlHint') }}</span>
       </div>
     </form>

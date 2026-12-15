@@ -44,7 +44,7 @@ o checkout o recusam.
 Um produto com `"product_type": "affiliate"` traz `affiliate_url` e uma lista `variants` vazia.
 Mantenha o layout, as fotos e a descrição do tema. Na área de compra, substitua o seletor de
 quantidade e o botão de carrinho por **Comprar**, apontando para `affiliate_url` com
-`rel="sponsored noopener"`. Use o tipo do produto para escolher essa ação.
+`rel="sponsored nofollow noopener"`. Use o tipo do produto para escolher essa ação.
 Preserve os parâmetros de rastreamento do link. A compra é feita no marketplace.
 
 ### Carrinho e cupons {#cart-coupons}

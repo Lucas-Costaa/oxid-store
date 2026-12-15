@@ -20,9 +20,10 @@ const panel = ref<HTMLElement | null>(null)
 useFocusTrap(cartDrawerOpen, panel)
 
 const total = computed(() => cartTotalCents(cart.value))
+const hasAffiliateItems = computed(() => cart.value?.items.some((item) => item.is_affiliate) ?? false)
 
 watch(cartDrawerOpen, async (open) => {
-  if (open && !cart.value) {
+  if (open) {
     await ensureCart().catch(() => {})
   }
 })
@@ -191,7 +192,10 @@ function goTo(path: string) {
                   </button>
                 </div>
 
-                <div class="flex items-center justify-between gap-3">
+                <p v-if="item.is_affiliate" class="text-sm text-stone-600">
+                  Este produto é vendido no marketplace. Remova-o para continuar.
+                </p>
+                <div v-else class="flex items-center justify-between gap-3">
                   <div class="inline-flex items-center border border-stone-300 rounded bg-stone-100 overflow-hidden" role="group" :aria-label="`Quantidade de ${item.product_title}`">
                     <button
                       type="button"
@@ -259,7 +263,8 @@ function goTo(path: string) {
           <div class="space-y-2">
             <button
               type="button"
-              class="w-full rounded-xl bg-red-700 hover:brightness-110 text-on-primary font-semibold py-3 text-sm cursor-pointer transition-colors"
+              :disabled="hasAffiliateItems"
+              class="w-full rounded-xl bg-red-700 hover:brightness-110 disabled:opacity-40 text-on-primary font-semibold py-3 text-sm cursor-pointer transition-colors"
               @click="goTo('/checkout')"
             >
               Finalizar Pedido →

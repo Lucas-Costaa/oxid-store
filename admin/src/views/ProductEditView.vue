@@ -778,7 +778,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
           <div v-if="form.product_type === 'affiliate'" class="field-wrap">
             <label class="label" for="pe-affiliate-url">{{ t('pe.affiliateUrl') }}</label>
-            <input id="pe-affiliate-url" v-model.trim="form.affiliate_url" type="url" required class="field" placeholder="https://" aria-describedby="pe-affiliate-url-hint" />
+            <input id="pe-affiliate-url" v-model.trim="form.affiliate_url" type="url" maxlength="2048" required class="field" placeholder="https://" aria-describedby="pe-affiliate-url-hint" />
             <span id="pe-affiliate-url-hint" class="muted">{{ t('pe.affiliateUrlHint') }}</span>
           </div>
 

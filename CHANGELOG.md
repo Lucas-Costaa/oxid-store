@@ -6,15 +6,13 @@ Notable changes to OxidStore. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
-- Affiliate products display photos, a description, and a Buy button on catalog cards and product pages that sends shoppers to the marketplace using the owner's affiliate link. Catalog cards omit stock badges for affiliates. The MCP catalog tools include an example for creating an affiliate listing and attaching its photos.
+- Affiliate products display photos, a description, and a Buy button on catalog cards and product pages that sends shoppers to the marketplace using the owner's affiliate link. Catalog cards omit stock badges for affiliates. The MCP catalog tools include an example for creating an affiliate listing and attaching its photos. Migration `m20250224_000430`: back up the database before you update.
 - Category tree: a collection can sit under another (up to three levels) and have an image. A category page and a coupon for it include its subcategories; deleting one moves its subcategories up. The store menu, catalog page and breadcrumbs follow the tree. Migration `m20250223_000420`: back up the database before you update.
 - Payment plugins can use the gateway's own card fields (`card_token_form`, today Mercado Pago): the card goes from the browser to the gateway and the store only gets a one-time token. `requires_address` gives them the delivery address.
 
 ### Fixed
 
 - Admin: opening or reloading the panel on the dashboard no longer shows the owner the operator menu.
-
-### Fixed
 
 - Products converted to affiliate listings are excluded from inventory totals, stock alerts, and shipping quotes, even when a cart still references a former SKU.
 

@@ -24,6 +24,7 @@ use crate::{
     },
     services::{
         audit::{self, AuditActor},
+        catalog::AFFILIATE_PRODUCT_TYPE,
         checkout,
         email_texts::{self, Language},
         events::{self, DomainEventInput},
@@ -222,9 +223,13 @@ async fn create_cycle_order<C: sea_orm::ConnectionTrait>(
         .await?
         .ok_or_else(|| Error::BadRequest("the plan's product no longer exists".to_string()))?;
     let product = products::Entity::find_by_id(variant.product_id)
+        .lock_shared()
         .one(conn)
         .await?
         .ok_or_else(|| Error::BadRequest("the plan's product no longer exists".to_string()))?;
+    if product.product_type == AFFILIATE_PRODUCT_TYPE {
+        return Err(Error::BadRequest("marketplace products cannot be subscribed to".to_string()));
+    }
     let now = Utc::now().fixed_offset();
     // Who pays and how, as in the last cycle, so a renewal is ready to be charged.
     let last = subscription_orders::Entity::find()

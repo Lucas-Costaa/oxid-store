@@ -25,6 +25,7 @@ use crate::{
     services::{
         audit::{self, AuditActor, StockChangeEntry},
         after_sales, catalog, discounts,
+        email_texts::Language,
         events::{self, DomainEventInput},
         installments, invoices,
         store_settings,
@@ -33,6 +34,14 @@ use crate::{
 };
 
 const RESERVATION_TTL_MINUTES: i64 = 30;
+
+fn affiliate_cart_error(locale: &str) -> Error {
+    Error::BadRequest(Language::from_locale(locale).pick(
+        "Remova os produtos afiliados do carrinho para finalizar a compra.",
+        "Quita los productos afiliados del carrito para finalizar la compra.",
+        "Remove affiliate products from your cart before checking out.",
+    ).to_string())
+}
 /// `returned` is set by the core when the last unit of the order is back in the store; the admin
 /// can filter by it but cannot choose it.
 const FILTER_STATUSES: [&str; 7] = [
@@ -792,14 +801,12 @@ pub async fn checkout_from_cart(
         .filter(products::Column::Id.is_in(pre_variants.iter().map(|v| v.product_id).collect::<Vec<_>>()))
         .all(&ctx.db)
         .await?;
-    if pre_products.iter().any(|p| p.product_type == AFFILIATE_PRODUCT_TYPE) {
-        return Err(Error::BadRequest(
-            "remove marketplace products from the cart before checking out".to_string(),
-        ));
-    }
-
     // Prices are amounts in the store currency, so the charge always uses it.
-    let cart_currency = store_settings::get_settings(ctx).await?.default_currency;
+    let settings = store_settings::get_settings(ctx).await?;
+    if pre_products.iter().any(|p| p.product_type == AFFILIATE_PRODUCT_TYPE) {
+        return Err(affiliate_cart_error(&settings.default_locale));
+    }
+    let cart_currency = settings.default_currency;
 
     let provider_slug = input
         .payment_plugin_id
@@ -808,8 +815,7 @@ pub async fn checkout_from_cart(
         plugins::manager::resolve_payment_provider(ctx, &provider_slug).await?;
     let requirements = plugins::manager::payment_requirements(ctx, &canonical_slug).await?;
     // The store may want the document for invoices even when the gateway does not.
-    let collect_document = requirements.requires_document
-        || store_settings::get_settings(ctx).await?.require_customer_document;
+    let collect_document = requirements.requires_document || settings.require_customer_document;
     let payer = check_payer(
         &requirements.methods,
         collect_document,
@@ -970,9 +976,7 @@ pub async fn checkout_from_cart(
         }
 
         if product.product_type == AFFILIATE_PRODUCT_TYPE {
-            return Err(Error::BadRequest(
-                "remove marketplace products from the cart before checking out".to_string(),
-            ));
+            return Err(affiliate_cart_error(&settings.default_locale));
         }
 
         // It may have been in the cart before the owner hid its price.

@@ -21,6 +21,20 @@ api_as "" GET "/api/v1/storefront/products/$affiliate_slug"
 expect_status "the listing is public" 200
 expect_jq "the public listing keeps the full link and description" \
   ".product_type == \"affiliate\" and .affiliate_url == \"$affiliate_url\" and .description == \"A marketplace listing\" and .variants == []"
+api_as "" GET "/p/$affiliate_slug"
+structured_product="$(printf '%s' "$BODY" | python3 -c '
+import json, re, sys
+for block in re.findall(r"<script type=\"application/ld\+json\">(.*?)</script>", sys.stdin.read()):
+    data = json.loads(block)
+    if data.get("@type") == "Product":
+        print(block)
+')"
+if jq -e --arg url "$affiliate_url" '.offers == [{"@type":"Offer","url":$url}]' \
+    <<< "$structured_product" >/dev/null; then
+  pass "SEO keeps the external offer with no invented price or stock"
+else
+  fail "the affiliate offer is missing or contains invented price or stock"
+fi
 
 mk_product "Convert to affiliate $SUF" 1000 4 || { fail "could not create a physical product"; finish; }
 api PUT "/api/v1/admin/products/$PRODUCT_ID/variants/$VARIANT_ID" '{"cost_cents":250}'
@@ -53,6 +67,8 @@ expect_status "block quantity changes on an affiliate cart line" 400
 api_as "" GET "/api/v1/storefront/carts/$CART_ID"
 expect_jq "the stale cart line has no available stock or shippable weight" \
   '.items[0] | .available_stock == 0 and .requires_shipping == false and .weight_grams == 0'
+expect_jq "affiliate-only cart keeps the line removable and excludes it from totals" \
+  '.items[0].is_affiliate and .items[0].line_total_cents == 0 and .items_count == 0 and .total_cents == 0'
 
 affiliate_product_id="$PRODUCT_ID"
 affiliate_variant_id="$VARIANT_ID"
@@ -65,6 +81,8 @@ physical_sku="$(jqb '.variants[0].sku')"
 api_as "" POST "/api/v1/storefront/carts/$affiliate_cart_id/items" \
   "$(jq -nc --arg variant "$physical_variant_id" '{variant_id:$variant, quantity:2}')"
 expect_status "a mixed cart can still have physical stock" 200
+expect_jq "only physical units and prices contribute to the mixed cart" \
+  '.items_count == 2 and .subtotal_cents == 4200 and .total_cents == 4200'
 
 shipping_dir="$HARNESS_ROOT/scripts/harness/.build"
 affiliate_quote="$(jq -nc --arg sku "${affiliate_sku,,}" \
@@ -83,15 +101,26 @@ check_plugin_state() {
   api_as "" POST /api/v1/storefront/checkout "$(checkout_body "$affiliate_cart_id" "affiliate-$SUF@harness.test" \
     "$(jq -nc --arg provider "$payment" '{payment_plugin_id:$provider,payment_method:"pix"}')")"
   expect_status "$state: checkout refuses a cart that predates the conversion" 400
-  expect_jq "$state: checkout identifies the affiliate before calling a plugin" '.description | contains("marketplace")'
+  expect_jq "$state: checkout identifies the affiliate before calling a plugin" '.description | contains("produtos afiliados")'
   api GET "/api/v1/admin/products/$affiliate_product_id"
   expect_jq "$state: affiliate's old stock remains untouched and unreserved" \
     '.variants[0] | .stock_quantity == 4 and .reserved_quantity == 0'
 }
 
 remove_all_plugins
-api PUT /api/v1/admin/settings '{"shipping_origin_zip":"01001000"}'
+api PUT /api/v1/admin/settings '{"shipping_origin_zip":"01001000","default_locale":"pt-BR"}'
 check_plugin_state "no plugin" pix-mock '. == []'
+for locale in en-US es-ES; do
+  api PUT /api/v1/admin/settings "$(jq -nc --arg locale "$locale" '{default_locale:$locale}')"
+  api_as "" POST /api/v1/storefront/checkout "$(checkout_body "$affiliate_cart_id" "locale-$SUF@harness.test")"
+  expect_status "$locale: the stale cart is rejected" 400
+  if [ "$locale" = en-US ]; then
+    expect_jq "$locale: checkout explains what to remove" '.description | contains("affiliate products")'
+  else
+    expect_jq "$locale: checkout explains what to remove" '.description | contains("productos afiliados")'
+  fi
+done
+api PUT /api/v1/admin/settings '{"default_locale":"pt-BR"}'
 if [ -f "$shipping_dir/harness-shipping.oxid" ] &&
    [ -f "$shipping_dir/harness-payment.oxid" ] &&
    [ -f "$shipping_dir/harness-payment-installments.oxid" ]; then
@@ -119,10 +148,51 @@ if [ -f "$shipping_dir/harness-shipping.oxid" ] &&
   expect_jq "the active payment plugin declares its capability flag" \
     'any(.[]; .slug == "harness-payment-installments" and .is_active and .manifest.supports_installments)'
   check_plugin_state "active plugin with capability flag" harness-payment-installments "$weight_quote"
+
+  mk_cart "$physical_variant_id" 1 || exit 2
+  api_as "" POST /api/v1/storefront/checkout "$(checkout_body "$CART_ID" "reserved-$SUF@harness.test" \
+    '{"payment_plugin_id":"harness-payment-installments","payment_method":"pix","shipping_service_code":"HARNESS-WEIGHT","shipping_plugin_slug":"harness-shipping"}')"
+  expect_status "place a physical order that reserves stock" 200
+  reserved_order="$(jqb '.id')"
+  api PUT "/api/v1/admin/products/$PRODUCT_ID" "$conversion"
+  expect_status "reject conversion while stock is reserved" 400
+  expect_jq "explain that stock is still reserved" '.description | contains("stock reservations")'
+  api PATCH "/api/v1/admin/orders/$reserved_order/status" '{"status":"canceled"}'
+  expect_status "cancel the pending order" 200
+  api PUT "/api/v1/admin/products/$PRODUCT_ID" "$conversion"
+  expect_status "allow conversion after releasing the reservation" 200
 else
   skip "remaining plugin states require the shipping and payment fixtures (run scripts/harness/plugins/build.sh)"
 fi
 remove_all_plugins
+
+mk_product "Affiliate subscription $SUF" 2500 0 '{"product_type":"digital"}' || exit 2
+api POST /api/v1/admin/subscription-plans "$(jq -nc --arg variant "$VARIANT_ID" \
+  '{name:"Affiliate subscription test",variant_id:$variant,price_cents:2500,billing_interval:"month"}')"
+expect_status "create a digital subscription plan" 200
+plan_id="$(jqb '.id')"
+mk_customer "affiliate-subscriber-$SUF@harness.test" || exit 2
+api_as "$CUSTOMER_TOKEN" POST /api/v1/storefront/subscriptions "$(jq -nc --arg plan "$plan_id" '{plan_id:$plan}')"
+expect_status "start a subscription" 200
+subscription_id="$(jqb '.subscription_id')"
+subscription_order="$(jqb '.order_id')"
+api PATCH "/api/v1/admin/orders/$subscription_order/status" '{"status":"paid"}'
+expect_status "activate the subscription with its first payment" 200
+for _ in $(seq 1 30); do
+  api_as "$CUSTOMER_TOKEN" GET /api/v1/storefront/subscriptions
+  if [ "$(jqb 'any(.[]; .status == "active")')" = true ]; then break; fi
+  sleep 1
+done
+expect_jq "the subscription is active" 'any(.[]; .status == "active")'
+api PUT "/api/v1/admin/products/$PRODUCT_ID" "$conversion"
+expect_status "reject conversion while the subscription is active" 400
+expect_jq "explain that the subscription must end" '.description | contains("open subscriptions")'
+api_as "$CUSTOMER_TOKEN" POST "/api/v1/storefront/subscriptions/$subscription_id" '{"action":"cancel_now"}'
+expect_status "cancel the subscription" 200
+api PUT "/api/v1/admin/products/$PRODUCT_ID" "$conversion"
+expect_status "allow conversion after the subscription ends" 200
+api_as "$CUSTOMER_TOKEN" POST /api/v1/storefront/subscriptions "$(jq -nc --arg plan "$plan_id" '{plan_id:$plan}')"
+expect_status "reject subscribing through an old plan after conversion" 400
 
 api_as "" DELETE "/api/v1/storefront/carts/$affiliate_cart_id/items/$item_id"
 expect_status "the customer can remove the line" 200

@@ -55,6 +55,8 @@ pub struct CartItemView {
     pub is_digital: bool,
     /// Only local physical purchases are eligible for a shipping quote.
     pub requires_shipping: bool,
+    /// A stale cart line retained so the customer can remove it.
+    pub is_affiliate: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
@@ -177,8 +179,12 @@ pub async fn get_cart(ctx: &AppContext, cart_id: Uuid) -> Result<CartView> {
             continue;
         };
 
-        let line_total_cents = item.unit_price_cents * i64::from(item.quantity);
-        items_count += item.quantity;
+        let is_affiliate = product.product_type == AFFILIATE_PRODUCT_TYPE;
+        let unit_price_cents = if is_affiliate { 0 } else { item.unit_price_cents };
+        let line_total_cents = unit_price_cents * i64::from(item.quantity);
+        if !is_affiliate {
+            items_count += item.quantity;
+        }
         subtotal_cents += line_total_cents;
 
         let image_url = variant
@@ -196,7 +202,7 @@ pub async fn get_cart(ctx: &AppContext, cart_id: Uuid) -> Result<CartView> {
             sku: variant.sku.clone(),
             variant_title: variant.title.clone(),
             quantity: item.quantity,
-            unit_price_cents: item.unit_price_cents,
+            unit_price_cents,
             line_total_cents,
             available_stock: match product.product_type.as_str() {
                 AFFILIATE_PRODUCT_TYPE => 0,
@@ -207,6 +213,7 @@ pub async fn get_cart(ctx: &AppContext, cart_id: Uuid) -> Result<CartView> {
             image_url,
             is_digital: product.product_type == "digital",
             requires_shipping: product.product_type == "physical",
+            is_affiliate,
         });
     }
 
@@ -218,7 +225,7 @@ pub async fn get_cart(ctx: &AppContext, cart_id: Uuid) -> Result<CartView> {
             first_order_only = discount.first_order_only;
             max_uses_per_customer = discount.max_uses_per_customer;
             let lines: Vec<(Uuid, i64)> =
-                items.iter().map(|i| (i.product_id, i.line_total_cents)).collect();
+                items.iter().filter(|i| !i.is_affiliate).map(|i| (i.product_id, i.line_total_cents)).collect();
             if let Ok(val) = discounts::evaluate_for_cart(&ctx.db, &discount, &lines, 0).await {
                 discount_cents = val;
             }
